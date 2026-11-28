@@ -17,6 +17,7 @@ token, https://huggingface.co/settings/tokens).
 """
 
 import argparse
+import sys
 from importlib.metadata import version
 from pathlib import Path
 
@@ -60,14 +61,14 @@ license: mit
 
 Walls, doors, windows, rooms and the room–door graph from a photo of a
 printed floor plan. Classical image processing only (thresholding,
-morphology, Hough transform, template matching, watershed). No trained
-models.
+morphology, granulometry, Hough transform, template matching, watershed).
+No trained models.
 
 Upload a photo of a plan lying on a table. The paper is found and
-rectified, then the plan is parsed. If the paper is not found, click its
-four corners.
+rectified, the drawing scale is estimated from the wall thickness, then the
+plan is parsed. If the paper is not found, click its four corners.
 
-Runs on the free CPU tier. One photo takes several seconds.
+Runs on CPU. One photo takes 10 to 40 seconds.
 
 Source code, decisions and measurements: [{GITHUB}]({GITHUB})
 """
@@ -84,6 +85,7 @@ def main() -> None:
     ap.add_argument("--kuru", action="store_true", help="Hub'a dokunmadan listele")
     ap.add_argument("--gizli", action="store_true", help="Space'i gizli aç")
     a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows konsolu cp1254, README'de emoji var
 
     yuklenecek = dosyalar()
     print(f"Space: {SPACE}")

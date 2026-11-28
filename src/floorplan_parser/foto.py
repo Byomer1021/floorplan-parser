@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from floorplan_parser.akis import PlanSonucu, plani_coz
-from floorplan_parser.olcek import Olcek, normallestir
+from floorplan_parser.olcek import Olcek, ikili_olcekle, kapiyla_dogrula, olcek_belirle
 
 A4_300DPI = (2480, 3508)  # kısa, uzun kenar (piksel)
 _KUCUK = 1000  # kâğıt aramada görüntünün uzun kenarı
@@ -230,17 +230,32 @@ def fotograftan_coz(
     gri: np.ndarray, kose: np.ndarray | None = None, fark: int = 50, olcek: bool = False
 ) -> tuple[PlanSonucu, np.ndarray, np.ndarray, Olcek | None]:
     """Fotoğraf → (PlanSonucu, sayfa, H, ölçek). Sonuç sayfa koordinatında,
-    H fotoğraf koordinatını sayfaya taşır. ``olcek``: düzeltilmiş sayfa önce
-    ölçek normalleştirmeden geçer (K-014), sayfa ve H ölçeklenmiş sayfanın."""
+    H fotoğraf koordinatını sayfaya taşır. ``olcek``: ölçek normalleştirme
+    (K-014), sayfa ve H ölçeklenmiş sayfanın. Ölçek gri sayfadan kestirilir,
+    ölçekleme fotoğrafa özgü ikilemeden sonra yapılır (ince çizgi Otsu'da
+    kopuyor, §18). Ölçekleme gerekirse akış önce özgün ölçekte çalışır ve
+    kapılara bakılır (``olcek.kapiyla_dogrula``)."""
     sayfa, hom = fotograftan_sayfa(gri, kose)
-    o = None
-    if olcek:
-        sayfa, o = normallestir(sayfa)
-        hom = o.matris @ hom
     duz, siki = foto_ikile(sayfa, fark)
-    s = plani_coz(duz)
-    s.duvar_maske = cv2.bitwise_and(s.duvar_maske, siki)
-    return s, sayfa, hom, o
+
+    def coz(duz, siki):
+        s = plani_coz(duz)
+        s.duvar_maske = cv2.bitwise_and(s.duvar_maske, siki)
+        return s
+
+    s = coz(duz, siki)
+    if not olcek:
+        return s, sayfa, hom, None
+    o = olcek_belirle(sayfa)
+    o = kapiyla_dogrula(o, [k.yaricap for k in s.kapilar])
+    if o.carpan == 1.0:
+        return s, sayfa, hom, o
+    f = o.carpan
+    duz = 255 - ikili_olcekle(255 - duz, f)
+    siki = cv2.resize(siki, None, fx=f, fy=f, interpolation=cv2.INTER_NEAREST)
+    yontem = cv2.INTER_AREA if f < 1 else cv2.INTER_LINEAR
+    sayfa = cv2.resize(sayfa, None, fx=f, fy=f, interpolation=yontem)
+    return coz(duz, siki), sayfa, o.matris @ hom, o
 
 
 def homografi_uygula(hom: np.ndarray, noktalar: np.ndarray) -> np.ndarray:

@@ -16,6 +16,9 @@ room/wall/door graph.*
 GTÜ, Görüntü İşleme dersi projesi (2026 güz). Ders kodu, takvim ve takım
 henüz kayıtlı değil.
 
+**Canlı demo:** https://huggingface.co/spaces/byomer1021/floorplan-parser
+([K-013](docs/kararlar.md)).
+
 **2026-11-25'ten beri girdi, masadaki basılı bir planın telefon
 fotoğrafı.** Fotoğraf bir arayüzden yüklenir, kâğıt bulunur ve düzeltilir,
 sonra aşağıdaki akış çalışır ([K-010, K-012](docs/kararlar.md)). Sentetik

@@ -1171,7 +1171,9 @@ ve ortancası iç ve dış duvar arasında atlıyor, q75 atlamıyor. Plan 0.5, 0
 ve 1.6 katına getirilince kestirim aynı oranda değişiyor: oran ortancası
 1.034, 1.017 ve 0.997, en kötü planda 1.088, 1.051 ve 0.917.
 
-**Katmanlı** (`olcek.normallestir`, kararlar K-014). Kestirilen ölçek
+**Katmanlı, ilk sürüm** (`olcek.normallestir`, kararlar K-014). Düz
+büyütme, kapı kontrolü yok. Son sürüm (kalem kalınlığı korunuyor, kapıyla
+doğrulama) yeniden ölçülüyor, bu tablo onunla değişecek. Kestirilen ölçek
 0.97-1.15 arasındaysa dokunulmaz, değilse sayfa CVC-FP ölçeğinin 1.07 katına
 getirilir. Cevap aynı çarpanla taşınır.
 

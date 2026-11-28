@@ -22,7 +22,7 @@ from floorplan_parser.akis import PlanSonucu, plani_coz
 from floorplan_parser.foto import fotograftan_coz, kagit_bul, kose_sirala
 from floorplan_parser.gorsel import VARSAYILAN_LEJANT, graf_sozluk, kapi_ortasi, katmanlar, lejant
 from floorplan_parser.oda import DIS
-from floorplan_parser.olcek import Olcek, normallestir
+from floorplan_parser.olcek import Olcek, olcekli_coz
 
 ONIZLEME = 1600  # köşe ekranının uzun kenarı (piksel)
 SONUC_BOYU = 2000  # sonuç görüntülerinin uzun kenarı
@@ -94,10 +94,10 @@ def coz(
     gri = gri_yap(foto)
     t0 = time.perf_counter()
     if tarama:
-        o = None
-        if olcek:
-            gri, o = normallestir(gri)
-        return Sonuc(gri, plani_coz(gri), None, TARAMA, time.perf_counter() - t0, o)
+        if not olcek:
+            return Sonuc(gri, plani_coz(gri), None, TARAMA, time.perf_counter() - t0)
+        s, sayfa, o = olcekli_coz(gri, plani_coz)
+        return Sonuc(sayfa, s, None, TARAMA, time.perf_counter() - t0, o)
     if tiklanan and len(tiklanan) == 4:
         kose, kaynak = kose_sirala(np.array(tiklanan, np.float64)), ELLE
     else:
@@ -166,10 +166,15 @@ def ozet(r: Sonuc) -> str:
     if o is not None:
         if o.kalinlik is None:
             metin += " Scale: no thick walls found, page not rescaled."
-        elif o.carpan == 1.0:
-            metin += f" Scale: walls {o.kalinlik:.0f} px, within range, not rescaled."
-        else:
+        elif o.carpan != 1.0:
             metin += f" Scale: walls {o.kalinlik:.0f} px, page rescaled ×{o.carpan:.2f}."
+        elif o.kapi is not None:
+            metin += (
+                f" Scale: walls {o.kalinlik:.0f} px suggested rescaling, but door sizes "
+                "match the expected scale, not rescaled."
+            )
+        else:
+            metin += f" Scale: walls {o.kalinlik:.0f} px, within range, not rescaled."
     return metin
 
 
@@ -187,6 +192,7 @@ def json_sozluk(r: Sonuc) -> dict:
         "page_size_px": [int(r.sayfa.shape[1]), int(r.sayfa.shape[0])],
         "wall_thickness_px": None if o is None or o.kalinlik is None else round(o.kalinlik, 1),
         "scale_factor": None if o is None else round(o.carpan, 3),
+        "door_scale": None if o is None or o.kapi is None else round(o.kapi, 3),
         "time_s": round(r.sure, 2),
     }
     return d

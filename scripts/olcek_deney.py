@@ -5,9 +5,9 @@ katına küçültülür ya da büyütülür, cevap da aynı oranda. Akışın pi
 eşikleri (duvar çekirdeği 13, kapı yarıçapı en az 75, oda alanı en az 5000
 ...) CVC-FP ölçeğine göre. Test bölümüne dokunulmaz (kararlar K-005).
 
-``--katman``: sayfa önce ``olcek.normallestir``'den geçer (K-014), cevap
-aynı çarpanla taşınır. ``s = 1``'de planların hepsi ölü bölgede kalmalı ve
-sonuç katmansız koşuyla birebir aynı olmalı.
+``--katman``: ``olcek.olcekli_coz`` (K-014: duvar kalınlığı, kapıyla
+doğrulama, kalem kalınlığını koruyan ölçekleme), cevap aynı çarpanla
+taşınır. ``s = 1``'de sonuç katmansız koşuyla birebir aynı olmalı.
 
 Kullanım: uv run python scripts/olcek_deney.py [--olcek 0.5,0.7,1,1.6] [--is 2] [--katman]
 """
@@ -26,7 +26,7 @@ from floorplan_parser.akis import plani_coz
 from floorplan_parser.cvcfp import maske, yukle
 from floorplan_parser.degerlendirme import plan_puani
 from floorplan_parser.foto_benzetim import cevap_tasi
-from floorplan_parser.olcek import normallestir
+from floorplan_parser.olcek import olcekli_coz
 
 SONUC = Path(__file__).resolve().parents[1] / "results" / "olcek"
 OLCEKLER = [0.5, 0.6, 0.7, 0.85, 1.0, 1.25, 1.6]
@@ -47,10 +47,15 @@ def is_yap(gorev: tuple) -> dict:
     ek = {}
     f = 1.0
     if katman:
-        gs, ol = normallestir(gs)
+        sonuc, gs, ol = olcekli_coz(gs, plani_coz)
         f = ol.carpan
-        ek = {"kalinlik": round(ol.kalinlik or float("nan"), 2), "carpan": round(f, 4)}
-    sonuc = plani_coz(gs)
+        ek = {
+            "kalinlik": round(ol.kalinlik or float("nan"), 2),
+            "kapi_olcegi": round(ol.kapi, 4) if ol.kapi is not None else "",
+            "carpan": round(f, 4),
+        }
+    else:
+        sonuc = plani_coz(gs)
     sure = round(time.perf_counter() - t0, 2)
     k = s * f
     # Cevap ölçeklenmiş sayfanın boyutunda (resize boyutu yuvarlar).

@@ -7,8 +7,13 @@ import pytest
 from floorplan_parser.olcek import (
     EN_COK_PIKSEL,
     HEDEF,
+    KAPI_REFERANS,
     REFERANS,
+    Olcek,
+    ikili_olcekle,
+    kalem_kalinligi,
     kalinlik_kestir,
+    kapiyla_dogrula,
     normallestir,
     olcek_belirle,
 )
@@ -84,3 +89,32 @@ def test_matris_ozgun_koordinati_tasir():
     _, o = normallestir(_plan(22, 12, (1000, 800)))
     p = o.matris @ np.array([100.0, 200.0, 1.0])
     assert p[:2] == pytest.approx([100 * o.carpan, 200 * o.carpan])
+
+
+def _cizgi_kalinligi(ikili: np.ndarray, x: int, y: int) -> int:
+    """(x, y) yakınındaki yatay çizginin o sütundaki kalınlığı (piksel)."""
+    return int((ikili[y - 12 : y + 12, x] > 0).sum())
+
+
+def test_buyutme_kalem_kalinligini_korur():
+    # Kalın duvar ölçeklenir, ince çizgi (kapı kanadı gibi) özgün kalınlıkta kalır.
+    ikili = 255 - _plan(22, 12, (1000, 800))
+    for i in range(6):
+        cv2.line(ikili, (150, 300 + 40 * i), (600, 300 + 40 * i), 255, 4)
+    assert kalem_kalinligi(ikili) is not None
+    once = _cizgi_kalinligi(ikili, 375, 340)
+    sonra = ikili_olcekle(ikili, 1.8)
+    assert sonra.shape == (1800, 1440)
+    assert abs(_cizgi_kalinligi(sonra, 675, 612) - once) <= 1
+    duz = np.where(cv2.resize(ikili, None, fx=1.8, fy=1.8) > 127, 255, 0).astype(np.uint8)
+    assert _cizgi_kalinligi(duz, 675, 612) >= once + 3  # düz büyütme kalınlaştırırdı
+    assert kalinlik_kestir(sonra) == pytest.approx(1.8 * kalinlik_kestir(ikili), rel=0.1)
+
+
+def test_kapilar_beklenen_boydaysa_olceklenmez():
+    o = Olcek(kalinlik=28.0, olcek=28 / REFERANS, carpan=1.6)
+    dogru_boy = [KAPI_REFERANS * x for x in (0.95, 1.0, 1.05, 1.1)]
+    assert kapiyla_dogrula(o, dogru_boy).carpan == 1.0
+    kucuk = [KAPI_REFERANS * 0.8] * 4  # plan gerçekten küçük çizilmiş
+    assert kapiyla_dogrula(o, kucuk).carpan == 1.6
+    assert kapiyla_dogrula(o, dogru_boy[:2]).carpan == 1.6  # az kapı: karar vermez

@@ -452,7 +452,13 @@ yerde.
   bellek), 512 MB bellekli ücretsiz barındırmalar, Gradio'nun geçici
   paylaşım bağlantısı.
 
-**Durum:** paket hazır, Hugging Face girişi bekliyor. Yüklenmedi.
+**Durum:** yayında (2026-11-29),
+https://huggingface.co/spaces/byomer1021/floorplan-parser. Donanım
+cpu-basic, derleme 77 s. Canlı istekle denendi (`gradio_client`, gerçek
+HTTP): örnek ev fotoğrafı sunucuda 10.3 s, kullanıcı için toplam 26 s
+(yükleme, köşe ekranı, sonuç görüntüleri dahil). CVC-FP planından sentetik
+fotoğraf sunucuda 9.0 s. İlk yüklemede ölçek katmanı örnek evi bozdu (0
+kapı), düzeltildi (K-014). Telefondan denenmedi.
 
 ## K-014: Ölçek normalleştirme: duvar kalınlığından, geçerli (2026-11-29)
 
@@ -517,6 +523,24 @@ CVC-FP ölçeğinde (yüzde 5 içinde) olma olasılığı düşük, katmansız o
 odalar çöküyor. Bedeli örnek fotoğrafta bir pencere ve 2.5 kat süre.
 Kütüphanede (`fotograftan_coz`, `arayuz.coz`) varsayılan kapalı.
 
-**Sonra:** kapı yayının yarıçapıyla çapraz kontrol. Kapı genişliği
-gerçekte her planda 80-90 cm civarı, iki kestirim tutarsa çarpana güven
-artar.
+**Ek (2026-11-29, Space'e ilk yüklemeden sonra):** canlı demoda örnek ev
+fotoğrafı katmanla 0 kapı verdi (katmansız 8). İki düzeltme:
+
+- **Kalem kalınlığı korunuyor.** Düz büyütme ince çizgiyi de
+  kalınlaştırıyordu. Fotoğrafta 4 piksellik kapı kanadı 1.63 katta 8 piksel
+  oldu, ince duvar eşiğini (7) geçti, ince duvar parçası 1'den 57'ye çıktı.
+  Sentetik deney bunu göstermemişti, orada küçültme kalem çizgisini de
+  inceltiyor. Artık kalın kısım ölçekleniyor, ince mürekkep iskelete
+  indirilip özgün kalınlıkta yeniden çiziliyor (`ikili_olcekle`). Fotoğraf
+  yolunda ölçekleme, kâğıda göre eşikten sonra yapılıyor.
+- **Kapıyla doğrulama.** Örnek evde duvar 28 piksel ama kapılar CVC-FP
+  boyunda, plan ölçeği doğru. Duvar kalınlığı ölçeklemeyi önerirse akış önce
+  özgün ölçekte çalışıyor. En az 3 kapının yarıçap ortancası CVC-FP'deki
+  gibiyse (91.1 pikselin 0.97-1.15 katı) sayfaya dokunulmuyor. Geliştirmede
+  bulunan 485 kapının ortancası 91.1, plan başına ortanca bunun 0.99-1.15
+  katı. Bedeli: ölçekleme gereken planda akış iki kez çalışıyor.
+
+Sonuç: örnek ev fotoğrafında katmanla 8 kapı, 13 pencere, 8 oda (üç
+fotoğrafta), ölçeklenmiyor. Yukarıdaki ölçülen sayılar ilk sürümün (düz
+büyütme, kapı kontrolü yok). Son sürüm 62 planda yeniden ölçülüyor
+(§20).
