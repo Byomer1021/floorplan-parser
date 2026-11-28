@@ -22,6 +22,7 @@ from floorplan_parser.akis import PlanSonucu, plani_coz
 from floorplan_parser.foto import fotograftan_coz, kagit_bul, kose_sirala
 from floorplan_parser.gorsel import VARSAYILAN_LEJANT, graf_sozluk, kapi_ortasi, katmanlar, lejant
 from floorplan_parser.oda import DIS
+from floorplan_parser.olcek import Olcek, normallestir
 
 ONIZLEME = 1600  # köşe ekranının uzun kenarı (piksel)
 SONUC_BOYU = 2000  # sonuç görüntülerinin uzun kenarı
@@ -35,6 +36,7 @@ class Sonuc:
     kose: np.ndarray | None  # fotoğraftaki köşeler, tarama kipinde None
     kose_kaynagi: str  # OTOMATIK, ELLE ya da TARAMA
     sure: float
+    olcek: Olcek | None = None  # ölçek normalleştirme kapalıysa None
 
 
 def gri_yap(goruntu: np.ndarray) -> np.ndarray:
@@ -83,21 +85,27 @@ def onizleme(
     return rgb, k
 
 
-def coz(foto: np.ndarray, tiklanan: list | None = None, tarama: bool = False) -> Sonuc:
+def coz(
+    foto: np.ndarray, tiklanan: list | None = None, tarama: bool = False, olcek: bool = False
+) -> Sonuc:
     """Tek girdi için uçtan uca. ``tiklanan`` dört nokta ise köşeler onlar.
-    Değilse kâğıt aranır, bulunamazsa ValueError."""
+    Değilse kâğıt aranır, bulunamazsa ValueError. ``olcek``: sayfa önce
+    ölçek normalleştirmeden geçer (K-014)."""
     gri = gri_yap(foto)
     t0 = time.perf_counter()
     if tarama:
-        return Sonuc(gri, plani_coz(gri), None, TARAMA, time.perf_counter() - t0)
+        o = None
+        if olcek:
+            gri, o = normallestir(gri)
+        return Sonuc(gri, plani_coz(gri), None, TARAMA, time.perf_counter() - t0, o)
     if tiklanan and len(tiklanan) == 4:
         kose, kaynak = kose_sirala(np.array(tiklanan, np.float64)), ELLE
     else:
         kose, kaynak = kagit_bul(gri), OTOMATIK
         if kose is None:
             raise ValueError("paper not found: click its four corners on the photo")
-    s, sayfa, _ = fotograftan_coz(gri, kose)
-    return Sonuc(sayfa, s, kose, kaynak, time.perf_counter() - t0)
+    s, sayfa, _, o = fotograftan_coz(gri, kose, olcek=olcek)
+    return Sonuc(sayfa, s, kose, kaynak, time.perf_counter() - t0, o)
 
 
 def sonuc_goruntusu(r: Sonuc) -> np.ndarray:
@@ -150,22 +158,35 @@ def ozet(r: Sonuc) -> str:
         TARAMA: "scan, no paper detection",
     }[r.kose_kaynagi]
     n_oda = s.graf.number_of_nodes() - 1
-    return (
+    metin = (
         f"**{len(s.kapilar)} doors, {len(s.pencereler)} windows, {n_oda} rooms, "
         f"{s.graf.number_of_edges()} door connections** in {r.sure:.1f} s ({kaynak})."
     )
+    o = r.olcek
+    if o is not None:
+        if o.kalinlik is None:
+            metin += " Scale: no thick walls found, page not rescaled."
+        elif o.carpan == 1.0:
+            metin += f" Scale: walls {o.kalinlik:.0f} px, within range, not rescaled."
+        else:
+            metin += f" Scale: walls {o.kalinlik:.0f} px, page rescaled ×{o.carpan:.2f}."
+    return metin
 
 
 def json_sozluk(r: Sonuc) -> dict:
     """Graf JSON'u ve girdinin nasıl işlendiği. Koordinatlar düzeltilmiş
-    sayfada (piksel, A4 300 dpi)."""
+    sayfada (piksel, A4 300 dpi), ölçek normalleştirildiyse ölçeklenmiş
+    sayfada (``scale_factor`` kat)."""
     d = graf_sozluk(r.plan)
+    o = r.olcek
     d["input"] = {
         "mode": r.kose_kaynagi,
         "paper_corners_in_photo": None
         if r.kose is None
         else [[round(float(x), 1), round(float(y), 1)] for x, y in r.kose],
         "page_size_px": [int(r.sayfa.shape[1]), int(r.sayfa.shape[0])],
+        "wall_thickness_px": None if o is None or o.kalinlik is None else round(o.kalinlik, 1),
+        "scale_factor": None if o is None else round(o.carpan, 3),
         "time_s": round(r.sure, 2),
     }
     return d
@@ -232,12 +253,12 @@ def uygulama():
         return g, tiklanan, mesaj
 
     # Gradio ilerleme çubuğunu varsayılan değerden tanıyor.
-    def calistir(foto, tiklanan, tarama, ilerleme=gr.Progress()):  # noqa: B008
+    def calistir(foto, tiklanan, tarama, olcekle, ilerleme=gr.Progress()):  # noqa: B008
         if foto is None:
             raise gr.Error("Upload a photo or a scan first.")
         ilerleme(0.1, desc="Parsing")
         try:
-            r = coz(foto, tiklanan, tarama)
+            r = coz(foto, tiklanan, tarama, olcekle)
         except ValueError as e:
             raise gr.Error(str(e)) from e
         d = json_sozluk(r)
@@ -263,6 +284,9 @@ def uygulama():
                     sources=["upload", "webcam", "clipboard"],
                 )
                 tarama = gr.Checkbox(label="Input is a scan (skip paper detection)", value=False)
+                olcekle = gr.Checkbox(
+                    label="Normalize drawing scale (from wall thickness)", value=False
+                )
                 with gr.Row():
                     ornek_d = gr.Button("Sample photo")
                     sifirla_d = gr.Button("Reset corners")
@@ -290,7 +314,7 @@ def uygulama():
         ornek_d.click(ornek_yaz, None, giris)
         coz_d.click(
             calistir,
-            [foto, tiklanan, tarama],
+            [foto, tiklanan, tarama, olcekle],
             [sonuc_g, graf_g, sayfa_g, json_g, dosya, ozet_md],
         )
     return demo

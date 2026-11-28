@@ -7,7 +7,8 @@ morfoloji, kontur, doğru uydurma, homografi. Öğrenilmiş model yok (K-002).
 
 Varsayım: kâğıt masadan açık renkli ve dört köşesi fotoğrafın içinde. Kâğıt
 boyutu A4 kabul edilir ve sayfa 300 dpi'a (CVC-FP taramalarının ölçeği)
-düzeltilir. Başka boyutta kâğıtta ölçek ayrıca kestirilmeli.
+düzeltilir. Başka boyutta kâğıt ya da başka ölçekte çizim için
+``fotograftan_coz(..., olcek=True)`` (``olcek.normallestir``, K-014).
 """
 
 import math
@@ -16,6 +17,7 @@ import cv2
 import numpy as np
 
 from floorplan_parser.akis import PlanSonucu, plani_coz
+from floorplan_parser.olcek import Olcek, normallestir
 
 A4_300DPI = (2480, 3508)  # kısa, uzun kenar (piksel)
 _KUCUK = 1000  # kâğıt aramada görüntünün uzun kenarı
@@ -225,15 +227,20 @@ def foto_ikile(sayfa: np.ndarray, fark: int = 50) -> tuple[np.ndarray, np.ndarra
 
 
 def fotograftan_coz(
-    gri: np.ndarray, kose: np.ndarray | None = None, fark: int = 50
-) -> tuple[PlanSonucu, np.ndarray, np.ndarray]:
-    """Fotoğraf → (PlanSonucu, sayfa, H). Sonuç sayfa koordinatında, H
-    fotoğraf koordinatını sayfaya taşır."""
+    gri: np.ndarray, kose: np.ndarray | None = None, fark: int = 50, olcek: bool = False
+) -> tuple[PlanSonucu, np.ndarray, np.ndarray, Olcek | None]:
+    """Fotoğraf → (PlanSonucu, sayfa, H, ölçek). Sonuç sayfa koordinatında,
+    H fotoğraf koordinatını sayfaya taşır. ``olcek``: düzeltilmiş sayfa önce
+    ölçek normalleştirmeden geçer (K-014), sayfa ve H ölçeklenmiş sayfanın."""
     sayfa, hom = fotograftan_sayfa(gri, kose)
+    o = None
+    if olcek:
+        sayfa, o = normallestir(sayfa)
+        hom = o.matris @ hom
     duz, siki = foto_ikile(sayfa, fark)
     s = plani_coz(duz)
     s.duvar_maske = cv2.bitwise_and(s.duvar_maske, siki)
-    return s, sayfa, hom
+    return s, sayfa, hom, o
 
 
 def homografi_uygula(hom: np.ndarray, noktalar: np.ndarray) -> np.ndarray:

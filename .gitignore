@@ -40,3 +40,6 @@ results/demo/
 # fotoğraf deneyinin örnek görselleri ve konsol çıktısı (scripts/foto_deney.py)
 results/foto/ornek/
 results/foto/*.log
+
+# ölçek deneyinin konsol çıktısı (scripts/olcek_deney.py)
+results/olcek/*.log

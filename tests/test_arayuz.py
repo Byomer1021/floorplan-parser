@@ -62,6 +62,16 @@ def test_tarama_kipi_duzeltme_yapmaz():
     assert r.sayfa.shape == sayfa.shape
 
 
+def test_olcek_secenegi_json_ve_ozete_yazilir():
+    r = coz(_sayfa(), tarama=True, olcek=True)
+    assert r.olcek is not None
+    d = json_sozluk(r)["input"]
+    assert d["scale_factor"] == pytest.approx(r.olcek.carpan, abs=1e-3)
+    assert r.sayfa.shape[0] == round(1400 * r.olcek.carpan)
+    assert "Scale:" in ozet(r)
+    assert json_sozluk(coz(_sayfa(), tarama=True))["input"]["scale_factor"] is None
+
+
 def test_kagit_yoksa_hata():
     with pytest.raises(ValueError, match="corners"):
         coz(np.full((600, 800), 120, np.uint8))

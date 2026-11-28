@@ -453,3 +453,67 @@ yerde.
   paylaşım bağlantısı.
 
 **Durum:** paket hazır, Hugging Face girişi bekliyor. Yüklenmedi.
+
+## K-014: Ölçek normalleştirme: duvar kalınlığından, öneri (2026-11-29)
+
+Akışın piksel eşikleri CVC-FP ölçeğine göre: duvar çekirdeği 13, kapı
+yarıçapı en az 75, oda alanı en az 5000 piksel ve 30 kadar başkası.
+Hocanın getireceği planın çizim ölçeği ve kâğıt boyutu bilinmiyor. Akış
+ölçeğe çok duyarlı ([olcumler §20](olcumler.md)). Plan yüzde 5 küçülünce oda
+F1 0.783'ten 0.586'ya, yüzde 15 küçülünce 0.203'e iniyor. Büyümeye daha
+dayanıklı: 1.15 katta 0.776, 1.25 katta 0.708, 1.6 katta 0.075.
+
+**Karar:** akışa dokunulmaz, önüne bir katman eklenir (`olcek.py`).
+
+- Duvar kalınlığı granülometriyle kestirilir. Artan boyutta kare açmadan
+  sonra kalan mürekkep, alanla ağırlıklı kalınlık dağılımını verir.
+  Dağılımın üst çeyreği (q75) alınır, 9 pikselden ince yapılar (kalem
+  çizgisi, yazı) sayılmaz.
+- Planın ölçeği = kalınlık / 43.8 (geliştirme planlarında q75 ortancası).
+- Ölçek 0.97 ile 1.15 arasındaysa sayfaya dokunulmaz. Değilse sayfa CVC-FP
+  ölçeğinin 1.07 katına getirilir. Büyütme 36 milyon pikselle sınırlı (A4
+  300 dpi'da yaklaşık 2 kat).
+
+**Neden q75:** CVC-FP'de iki duvar sınıfı var (iç 27, dış 43-45 piksel).
+Spektrumun tepesi ve ortancası iki sınıf arasında atlıyor. q75 dış duvara
+düşüyor: 62 planın hepsinde 40.9 ile 48.5 arası. Plan 0.5, 0.7 ve 1.6 katına
+getirilince kestirim de aynı oranda değişiyor, tipik sapma yüzde 3, en çok
+yüzde 9.
+
+**Neden yeniden boyutlandırma:** eşikleri tek tek ölçeğe bağlamak 30 kadar
+değişiklik ve her biri için yeniden ölçüm demek. Tek çarpanla akış aynı
+kalıyor.
+
+**Neden hedef 1.07, ölü bölge asimetrik:** akışın iyi bandı 1.0-1.15, alt
+kenarı uçurum. Kapı yarıçapı eşiği 75, kapıların yüzde 5'lik dilimi 89
+piksel. Hedef bandın ortası, kestirim birkaç yüzde yanılsa da sayfa uçurumun
+altına düşmüyor.
+
+**Ölçülen (§20):** küçültülmüş ve büyütülmüş planlarda oda F1 0.08-0.71
+aralığından 0.73-0.78'e çıkıyor. Ölçek 1'de 62 planın 60'ına dokunulmuyor,
+sonuçları birebir aynı. Dokunulan iki planda pencere biri kazandı biri
+kaybetti, toplamda pencere F1 0.838'den 0.836'ya.
+
+**Sınırlar:**
+
+- Varsayım: duvar kalınlığının kapı genişliğine oranı CVC-FP'deki gibi.
+  Kodla çizilen örnek evde duvar 28, kapı 90-105 piksel. Katman sayfayı 1.64
+  kat büyütüyor: 8 kapı, 12 pencere, 8 oda (katmansız 8, 13, 8), süre 2.5
+  kat.
+- Küçültülmüş planlarda katman oda ve kapıyı kurtarıyor ama pencereyi
+  kurtarmıyor. 0.85 katta pencere F1 katmansız 0.808, katmanla 0.714.
+  Sentetik küçültme kalem çizgilerini de inceltiyor, gerçek çizimde kalem
+  kalınlığı çizim ölçeğinden bağımsız. Gerçek planda bu kaybın ne kadar
+  olacağı ölçülmedi.
+- Taralı ve çift çizgili duvarda kalın mürekkep yok, kestirim yapılamıyor
+  ve sayfaya dokunulmuyor. Duvar stili adımı (K-011) ölçekten önce gelmeli.
+
+**Uygulama:** `foto.fotograftan_coz(..., olcek=True)`, arayüzde "Normalize
+drawing scale" seçeneği. Sonuç ölçeklenmiş sayfanın koordinatında, JSON'da
+`scale_factor` ve `wall_thickness_px`.
+
+**Durum:** arayüzde varsayılan kapalı. Açılması onay bekliyor.
+
+**Sonra:** kapı yayının yarıçapıyla çapraz kontrol. Kapı genişliği
+gerçekte her planda 80-90 cm civarı, iki kestirim tutarsa çarpana güven
+artar.

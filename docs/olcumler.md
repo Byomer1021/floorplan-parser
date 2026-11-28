@@ -1127,3 +1127,79 @@ Dolgunun gri karşılığı: pastel 233-240, orta 200-209, ahşap 131-160
   için renkli görüntünün düzeltmeden geçmesi gerekir. Yapılmadı.
 - Sınır: renk sentetik ve yalnız oda dolgusu. Mobilya, gölge, 3B çizim ve
   koyu zeminde açık çizgi (mavi kopya) denenmedi.
+
+## §20 Ölçek: duyarlılık ve normalleştirme (2026-11-29)
+
+Hocanın planı CVC-FP ölçeğinde olmayabilir, kâğıdı A4 olmayabilir. 62 dolu
+duvarlı geliştirme planı (`foto_deney` ile aynı) `s` katına küçültüldü ya
+da büyütüldü, cevap da aynı oranda. Tarama, fotoğraf yok.
+`scripts/olcek_deney.py`, sonuçlar `results/olcek/`.
+
+**Duvar kalınlığı.** Cevaptaki duvar poligonlarında (iskelet üzerinde iki
+kat uzaklık dönüşümü, alanla ağırlıklı ortanca) 62 planın ortancası 43.6
+piksel, yüzde 90'ı 40-46 arası. CVC-FP'de çizim ölçeği neredeyse sabit, akış
+tek bir ölçeğe ayarlı. Granülometri spektrumunda iki tepe var: iç duvar 27,
+dış duvar 43-45 piksel. Kodla çizilen örnek evde 15 ve 29.
+
+**Katmansız.** Akış olduğu gibi.
+
+| s | duvar IoU | kapı | pencere | oda | kenar |
+|---|---|---|---|---|---|
+| 0.5 | 0.781 | 0.000 | 0.553 | 0.146 | 0.000 |
+| 0.6 | 0.807 | 0.000 | 0.639 | 0.182 | 0.000 |
+| 0.7 | 0.819 | 0.011 | 0.692 | 0.177 | 0.000 |
+| 0.85 | 0.836 | 0.490 | 0.808 | 0.203 | 0.024 |
+| 0.9 | 0.872 | 0.636 | 0.831 | 0.406 | 0.096 |
+| 0.95 | 0.892 | 0.797 | 0.825 | 0.586 | 0.196 |
+| 1.0 | 0.909 | 0.892 | 0.838 | 0.783 | 0.392 |
+| 1.1 | 0.882 | 0.872 | 0.794 | 0.784 | 0.430 |
+| 1.15 | 0.876 | 0.891 | 0.781 | 0.776 | 0.450 |
+| 1.25 | 0.861 | 0.866 | 0.743 | 0.708 | 0.404 |
+| 1.4 | 0.838 | 0.826 | 0.770 | 0.571 | 0.258 |
+| 1.6 | 0.770 | 0.492 | 0.696 | 0.075 | 0.000 |
+
+- 1.0 satırı §17'deki geliştirme sayılarıyla birebir aynı.
+- **Küçültmede uçurum.** Yüzde 5 küçülmede oda F1 0.2 düşüyor, yüzde 15'te
+  0.203. Kapı yarıçapı eşiği 75 piksel, kapıların yüzde 5'lik dilimi 89
+  (§8). Kapı kaybolunca oda sınırı kapanmıyor, odalar birleşiyor.
+- **Büyütmede yavaş düşüş.** İyi bant 1.0-1.15, 1.6 katta oda F1 0.075.
+
+**Kalınlık kestirimi.** Kare açmalı granülometri, 9 pikselden kalın
+mürekkep, alanla ağırlıklı dağılımın üst çeyreği (q75). Ölçek 1'de 62 planın
+hepsinde 40.9-48.5 (ortanca 43.8, yüzde 90'ı 42.8-44.2). Spektrumun tepesi
+ve ortancası iç ve dış duvar arasında atlıyor, q75 atlamıyor. Plan 0.5, 0.7
+ve 1.6 katına getirilince kestirim aynı oranda değişiyor: oran ortancası
+1.034, 1.017 ve 0.997, en kötü planda 1.088, 1.051 ve 0.917.
+
+**Katmanlı** (`olcek.normallestir`, kararlar K-014). Kestirilen ölçek
+0.97-1.15 arasındaysa dokunulmaz, değilse sayfa CVC-FP ölçeğinin 1.07 katına
+getirilir. Cevap aynı çarpanla taşınır.
+
+| s | duvar IoU | kapı | pencere | oda | kenar | katman sonrası ölçek |
+|---|---|---|---|---|---|---|
+| 0.5 | 0.886 | 0.789 | 0.493 | 0.734 | 0.336 | 0.92-1.08 |
+| 0.7 | 0.887 | 0.852 | 0.620 | 0.750 | 0.358 | 0.93-1.10 |
+| 0.85 | 0.882 | 0.856 | 0.714 | 0.746 | 0.362 | 0.96-1.12 |
+| 0.95 | 0.883 | 0.863 | 0.783 | 0.769 | 0.405 | 0.95-1.14 |
+| 1.0 | 0.908 | 0.892 | 0.836 | 0.783 | 0.392 | 1.00-1.15 |
+| 1.25 | 0.883 | 0.872 | 0.798 | 0.756 | 0.409 | 0.96-1.25 |
+| 1.6 | 0.884 | 0.875 | 0.787 | 0.778 | 0.415 | 0.97-1.25 |
+
+- **Oda ve kapı kurtarılıyor.** Bütün ölçeklerde oda F1 0.73-0.78, kapı
+  0.79-0.89.
+- **Ölçek 1'de 60 plana dokunulmuyor**, sonuçları katmansızla birebir aynı.
+  Dokunulan iki plan: IId_OZ0501 (1.15 kat, pencere 1'den 4 doğruya, oda 3'ten
+  4'e) ve Ic_DE0901 (1.10 kat, pencere 4'ten 2 doğruya). Toplamda pencere F1
+  0.838'den 0.836'ya, duvar IoU 0.909'dan 0.908'e.
+- **Pencere küçültülmüş planda kurtarılmıyor.** 0.85 katta katmansız 0.808,
+  katmanla 0.714. 0.5 katta 0.553 ve 0.493. Küçültmede ince pencere
+  çizgileri piksel altına iniyor, büyütme geri getirmiyor. Sentetik
+  küçültme kalem çizgisini de inceltiyor, gerçek çizimde kalem kalınlığı
+  çizim ölçeğinden bağımsız. Gerçek planda ölçülmedi.
+- **Süre** (ortanca, bu makinede). Ölçek 1'de katmansız 6.5 s, katmanla
+  7.3 s (kestirim yaklaşık 1 s). Dokunulan ölçeklerde 8.7-10.6 s, sayfa
+  yaklaşık 1.07 kata getiriliyor.
+- **Örnek ev planı** (`sentetik.ev_ciz`, duvar 28, kapı 90-105 piksel).
+  Kestirilen ölçek 0.65, sayfa 1.64 kat büyütülüyor: 8 kapı, 12 pencere, 8
+  oda (katmansız 8, 13, 8), 15.3 s. Duvar kapıya göre CVC-FP'den ince, katman
+  bunu küçük ölçek sanıyor. Kalınlığın ölçek göstergesi olması bir varsayım.
