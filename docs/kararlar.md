@@ -454,7 +454,7 @@ yerde.
 
 **Durum:** paket hazır, Hugging Face girişi bekliyor. Yüklenmedi.
 
-## K-014: Ölçek normalleştirme: duvar kalınlığından, öneri (2026-11-29)
+## K-014: Ölçek normalleştirme: duvar kalınlığından, geçerli (2026-11-29)
 
 Akışın piksel eşikleri CVC-FP ölçeğine göre: duvar çekirdeği 13, kapı
 yarıçapı en az 75, oda alanı en az 5000 piksel ve 30 kadar başkası.
@@ -512,7 +512,10 @@ kaybetti, toplamda pencere F1 0.838'den 0.836'ya.
 drawing scale" seçeneği. Sonuç ölçeklenmiş sayfanın koordinatında, JSON'da
 `scale_factor` ve `wall_thickness_px`.
 
-**Durum:** arayüzde varsayılan kapalı. Açılması onay bekliyor.
+**Durum:** arayüzde varsayılan açık (2026-11-29). Hocanın planının
+CVC-FP ölçeğinde (yüzde 5 içinde) olma olasılığı düşük, katmansız o zaman
+odalar çöküyor. Bedeli örnek fotoğrafta bir pencere ve 2.5 kat süre.
+Kütüphanede (`fotograftan_coz`, `arayuz.coz`) varsayılan kapalı.
 
 **Sonra:** kapı yayının yarıçapıyla çapraz kontrol. Kapı genişliği
 gerçekte her planda 80-90 cm civarı, iki kestirim tutarsa çarpana güven

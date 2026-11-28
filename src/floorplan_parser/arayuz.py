@@ -285,7 +285,7 @@ def uygulama():
                 )
                 tarama = gr.Checkbox(label="Input is a scan (skip paper detection)", value=False)
                 olcekle = gr.Checkbox(
-                    label="Normalize drawing scale (from wall thickness)", value=False
+                    label="Normalize drawing scale (from wall thickness)", value=True
                 )
                 with gr.Row():
                     ornek_d = gr.Button("Sample photo")

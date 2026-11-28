@@ -132,6 +132,12 @@ köşeye tıklanır), "Parse" ile sonuç katmanları, oda grafı, düzeltilmiş 
 ve JSON gelir. Kamerasız denemek için "Sample photo". Gradio, ayrı
 bağımlılık grubunda ([K-012](docs/kararlar.md)).
 
+"Normalize drawing scale" (varsayılan açık) planı akışın ayarlandığı
+ölçeğe getirir. Ölçek duvar kalınlığından kestirilir. Akış ölçeğe çok
+duyarlı: plan yüzde 15 küçülünce oda F1 0.783'ten 0.203'e iniyor, katmanla
+0.746. 0.5-1.6 kat aralığında oda F1 0.73-0.78
+([K-014](docs/kararlar.md), [olcumler §20](docs/olcumler.md)).
+
 ## Kısıt: öğrenilmiş model yok
 
 YOLO, CNN, segmentasyon ağı, önceden eğitilmiş ağırlık kullanılmıyor
