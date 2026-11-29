@@ -381,7 +381,7 @@ fotoğrafta kâğıt tam yukarıdan çekilmişse elle köşe de dikdörtgen olur
 o zaman A4 oranı yerine fotoğraftaki oran kullanılır. Bu durumda kâğıt
 zaten fotoğrafta düz duruyor.
 
-## K-011: Duvar stili: dolu varsayılıyor, taralı ve çift çizgi için yol açık, açık (2026-11-25)
+## K-011: Duvar stili: taralı ve çift çizgi önce boyanır, geçerli (2026-11-25, 2026-11-29)
 
 Hocanın masaya koyacağı planın stili bilinmiyor. Şimdilik dolu (içi siyah)
 duvar varsayılıyor. Taralı ve çift çizgili duvarlar için yol açık
@@ -409,6 +409,62 @@ etkisiz. Koyu ve dokulu dolgu (ahşap zemin) akışı tamamen bozuyor. Renkli
 pikselleri önce kâğıt saymak (HSV doygunluğu) ahşapı tamamen, orta tonu
 kısmen kurtarıyor. Fotoğraf yoluna eklenmedi, renkli görüntünün de
 düzeltmeden geçmesi gerekiyor.
+
+**Karar (2026-11-29, [olcumler §22](olcumler.md)):** akışa dokunulmaz,
+önüne bir stil adımı (`stil.py`). Taralı ve çift çizgili duvarın içi
+siyaha boyanır, sonrası dolu duvar akışı. Düşünülen yollardan farklı çıktı:
+kapama ve Hough yerine beyaz bileşen çözümlemesi.
+
+- Kapı: A4'e getirilmiş sayfada 9 piksellik kare açmadan sonra kalan
+  mürekkep sayfanın 0.005'inden fazlaysa plan dolu, görüntüye dokunulmaz.
+  62 dolu planda en az 0.0163, taralı ve çift çizgili planlarda en çok
+  0.0022.
+- Taralı: tarama beyazı minik hücrelere bölüyor. Alanı en çok 100 piksel,
+  yoğun bölgedeki hücreler boyanır.
+- Çift çizgi: duvarın içi ince uzun bir beyaz bileşen. Genişlik en çok 40,
+  uzunluk genişliğin en az 4 katı, kenar çizgisi en az 5 piksel kalın.
+  Kenar kalınlığı tablo satırlarını, merdiveni ve pencerenin ince
+  çizgilerini ayırıyor.
+- Fotoğrafta sık tarama açık gri şeride dönüyor: Otsu mürekkep diyor,
+  fotoğraf ikilemesi (kâğıt-50) demiyor. Otsu eşiği kâğıt-50'nin üstündeyse
+  kalın ve dar koyu şeritler boyanır (`acik_seritler`, yalnız fotoğraf
+  yolu).
+- Boyanan planda ölçek katmanı (K-014) atlanır, tarama kipinde sayfa A4
+  boyutuna getirilir. Geliştirmenin boyanan 16 planında ölçek katmanı
+  sonucu kötüleştirdi.
+
+**Neden beyaz bileşen:** çizgi aralığı ve duvar kalınlığı çizimden çizime
+değişiyor. Beyaz koşu uzunluklarının dağılımı p1'de 25, 36 ve 45
+piksellerde tepeli, tek bir duvar aralığı seçilemiyor. Duvarın içi ise her
+iki stilde de ayırt edici bir bileşen: taralıda birbirinin aynısı minik
+hücreler, çift çizgide uçları kapalı ince uzun bir kanal.
+
+**Ölçülen** (geliştirme, A4 ölçeği, tarama kipi): stil kararı 24 planın
+24'ünde doğru. Uygulama ayarıyla 24 planda duvar IoU 0.130'dan 0.574'e,
+oda F1 0.197'den 0.459'a, kapı 0.286'dan 0.369'a. p'de (3 plan) oda 0.750,
+kapı 0.970. image'da (13 plan) oda 0.448, kapı 0. sayi birebir aynı.
+
+Sentetik fotoğrafta (25 derece, otomatik köşe) 24 planda duvar IoU
+0.098'den 0.334'e, oda 0.187'den 0.317'ye, kapı 0.177'den 0.267'ye. p'de
+duvar 0.766, kapı 0.941, oda 0.340. image'da 13 planın 5'inde duvar
+0.50-0.60, 6'sında 0.06-0.18. 62 dolu planın 124 fotoğraf sayfasının
+hiçbirine dokunulmadı.
+
+**Uygulama:** arayüzde "Detect hatched and double-line walls", varsayılan
+açık. Dolu planda sonuç birebir aynı (girdi aynen döner). Kütüphanede
+(`fotograftan_coz`, `arayuz.coz`) varsayılan kapalı. JSON'da `wall_style`.
+
+**Sınırlar:**
+
+- Taralı planlarda kapı bulunmuyor: image grubunda kapı kasası ince çift
+  çizgili küçük bir parça, kanat çizgi değil dikdörtgen.
+- A4'te 9 pikselden (0.75 mm) kalın kalemle çizilmiş çift çizgi dolu
+  sayılır, boyanmaz.
+- Çeşitlilik az: taralı planların hepsi image grubu (hepsi aynı boyutta,
+  7383 × 5671), çift çizgi 3 p planı ve 1 I-II planı.
+  Kurallar bu 16 planla seçildi, test bölümünde ölçülmedi.
+- sayi (taranmış, her çizgi kalın) dolu sayılıyor ve dokunulmuyor.
+- Renkli dolgulu planla birlikte denenmedi.
 
 ## K-012: Arayüz: Gradio, geçerli (2026-11-26)
 

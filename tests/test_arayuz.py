@@ -72,6 +72,34 @@ def test_olcek_secenegi_json_ve_ozete_yazilir():
     assert json_sozluk(coz(_sayfa(), tarama=True))["input"]["scale_factor"] is None
 
 
+def test_stil_secenegi_dolu_planda_sonucu_degistirmez():
+    e = ev_ciz().goruntu
+    a = coz(e, tarama=True, olcek=True)
+    b = coz(e, tarama=True, olcek=True, stil=True)
+    assert b.stil is not None and b.stil.ad == "dolu"
+    assert np.array_equal(a.plan.duvar_maske, b.plan.duvar_maske)
+    assert (len(a.plan.kapilar), len(a.plan.pencereler)) == (
+        len(b.plan.kapilar),
+        len(b.plan.pencereler),
+    )
+    assert json_sozluk(b)["input"]["wall_style"] == "solid"
+    assert "Wall style" not in ozet(b)
+
+
+def test_cift_cizgili_plan_boyanir_ve_olcek_atlanir():
+    # A4'ün yarısı, A4 boyutuna getirilmeli. Çizgi A4'te 5-6 piksel (p
+    # planlarında 6-7). 9 pikselden kalın çizgi dolu sayılır (stil.KALIN).
+    g = np.full((1240, 1754), 255, np.uint8)
+    cv2.rectangle(g, (150, 150), (1600, 1100), 0, 2)
+    cv2.rectangle(g, (166, 166), (1584, 1084), 0, 2)
+    r = coz(g, tarama=True, olcek=True, stil=True)
+    assert r.stil.ad == "çift çizgi"
+    assert r.olcek is None
+    assert max(r.sayfa.shape) == 3508
+    assert json_sozluk(r)["input"]["wall_style"] == "double line"
+    assert "Wall style: double line" in ozet(r)
+
+
 def test_kagit_yoksa_hata():
     with pytest.raises(ValueError, match="corners"):
         coz(np.full((600, 800), 120, np.uint8))

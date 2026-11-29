@@ -43,3 +43,4 @@ results/foto/*.log
 
 # ölçek deneyinin konsol çıktısı (scripts/olcek_deney.py)
 results/olcek/*.log
+results/stil/*.log

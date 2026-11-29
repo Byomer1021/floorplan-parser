@@ -1,0 +1,2 @@
+124 sayfa, 0 sayfaya dokunuldu []
+stiller: ['dolu']

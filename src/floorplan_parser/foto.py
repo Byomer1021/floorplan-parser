@@ -18,6 +18,7 @@ import numpy as np
 
 from floorplan_parser.akis import PlanSonucu, plani_coz
 from floorplan_parser.olcek import Olcek, olcek_karari, olcekle
+from floorplan_parser.stil import Stil, foto_duvar_doldur
 
 A4_300DPI = (2480, 3508)  # kısa, uzun kenar (piksel)
 _KUCUK = 1000  # kâğıt aramada görüntünün uzun kenarı
@@ -254,14 +255,22 @@ def fotograftan_coz(
     fark: int = 50,
     olcek: bool = False,
     oranini_koru: bool = False,
-) -> tuple[PlanSonucu, np.ndarray, np.ndarray, Olcek | None]:
-    """Fotoğraf → (PlanSonucu, sayfa, H, ölçek). Sonuç sayfa koordinatında,
-    H fotoğraf koordinatını sayfaya taşır. ``olcek``: ölçek normalleştirme
-    (K-014), sayfa ve H ölçeklenmiş sayfanın. Akış önce özgün ölçekte
-    çalışır, kapılara bakılır (``olcek.olcek_karari``), ölçekleme gerekirse
-    bir kez daha.
-    ``oranini_koru``: ``duzelt``'e (elle işaretlenen köşeler için)."""
+    stil: bool = False,
+) -> tuple[PlanSonucu, np.ndarray, np.ndarray, Olcek | None, Stil | None]:
+    """Fotoğraf → (PlanSonucu, sayfa, H, ölçek, duvar stili). Sonuç sayfa
+    koordinatında, H fotoğraf koordinatını sayfaya taşır. ``olcek``: ölçek
+    normalleştirme (K-014), sayfa ve H ölçeklenmiş sayfanın. Akış önce özgün
+    ölçekte çalışır, kapılara bakılır (``olcek.olcek_karari``), ölçekleme
+    gerekirse bir kez daha.
+    ``oranini_koru``: ``duzelt``'e (elle işaretlenen köşeler için).
+    ``stil``: taralı ve çift çizgili duvar boyanır (``stil.duvar_doldur``,
+    K-011). Boyandıysa ölçek normalleştirme atlanır."""
     sayfa, hom = fotograftan_sayfa(gri, kose, oranini_koru=oranini_koru)
+    st = None
+    if stil:
+        sayfa, st = foto_duvar_doldur(sayfa)
+        if st.boyandi:
+            olcek = False
 
     def coz(sayfa):
         duz, siki = foto_ikile(sayfa, fark)
@@ -271,12 +280,12 @@ def fotograftan_coz(
 
     s = coz(sayfa)
     if not olcek:
-        return s, sayfa, hom, None
+        return s, sayfa, hom, None, st
     o = olcek_karari(sayfa, s, coz)
     if o.carpan == 1.0:
-        return s, sayfa, hom, o
+        return s, sayfa, hom, o, st
     sayfa = olcekle(sayfa, o.carpan)
-    return coz(sayfa), sayfa, o.matris @ hom, o
+    return coz(sayfa), sayfa, o.matris @ hom, o, st
 
 
 def homografi_uygula(hom: np.ndarray, noktalar: np.ndarray) -> np.ndarray:

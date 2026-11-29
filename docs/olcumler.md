@@ -1334,3 +1334,146 @@ doğru öğe / doğru cevap, artı fazla.
 kişinin elle sayımı, oda sınırları eşleştirilmedi. Yeni eşik yalnız
 yoklama katı (0.5), öteki eşikler §20'deki gibi. Yine de düzeltme tek
 görüntüyle doğrulandı.
+
+## §22 Duvar stili: taralı ve çift çizgi (2026-11-29)
+
+Akış dolu (içi siyah) duvar varsayıyor. Taralı duvarda iki ince kontur ve
+arada çapraz tarama, çift çizgili duvarda iki paralel çizgi ve arada beyaz
+kanal var. Kalın mürekkep yok, akış duvar bulamıyor. Geliştirme bölümünün
+dolu olmayan 24 planı: image 13 (taralı, 7383 × 5671 piksel), p 3 (çift
+çizgi), sayi 7 (küçük taramalar, konturlu ve yarı dolu), I-II'de içi boş 1
+(IIa_GT0602, dış duvar çift çizgi, iç duvarların bir kısmı dolu). Test
+bölümüne dokunulmadı (K-005). `scripts/stil_deney.py`, sonuçlar
+`results/stil/`.
+
+Bu gruplarda çizim ölçeği de farklı (kapı ortancası I-II 102, image 197, p
+152, sayi 67 piksel, §3). Kipler:
+
+- `kahin`: plan cevaptaki kapı boyuna göre I-II ölçeğine getirilir.
+- `a4`: plan A4 300 dpi'a sığdırılır (uzun kenar 3508), basılmış planın
+  taranmış ya da düzeltilmiş hâli gibi.
+- `a4_katman`: `a4` ve ölçek katmanı (K-014).
+- `foto`: plan A4 sayfaya sığdırılıp 25 derece eğimli sentetik fotoğrafı
+  çekilir, kâğıt otomatik bulunur, uygulamadaki `fotograftan_coz`.
+
+**Bugünkü akış** (stil adımı yok):
+
+| kip | grup | n | duvar IoU | kapı | pencere | oda | kenar |
+|---|---|---|---|---|---|---|---|
+| a4 | image | 13 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
+| a4 | p | 3 | 0.119 | 0.583 | 0.000 | 0.095 | 0.000 |
+| a4 | sayi | 7 | 0.212 | 0.578 | 0.009 | 0.381 | 0.120 |
+| a4 | I-II içi boş | 1 | 0.196 | 0.800 | 0.000 | 0.667 | 0.000 |
+| a4_katman | hepsi | 24 | 0.130 | 0.286 | 0.049 | 0.197 | 0.053 |
+
+**Teşhis, beyaz bileşenler** (A4 ölçeğinde, cevaptaki duvarla etiketli):
+
+- Taralı duvarda tarama çizgileri beyazı birbirinin aynısı minik hücrelere
+  bölüyor. image001 ve image030'da duvarın boş piksellerinin %73-78'i alanı
+  31-100 piksel olan bileşenlerde, bu boydaki bileşenlerin %94-95'i duvarda.
+  İlk denemede üst sınır 30 seçildi, duvarın yalnız %4-11'i doldu.
+- Çift çizgili duvarın içi, uçları kapatılmış ince uzun bir beyaz bileşen.
+  Genişlik tek başına ayırmıyor: p1'de duvar kanalları 30 ve 10 piksel,
+  duvar olmayanlar (alan tablosu satırları, merdiven basamakları) 34 ve 42.
+  Kenar çizgisinin kalınlığı ayırıyor: p planlarında duvar çizgisi 6-7,
+  tablo ve merdiven çizgisi 3 piksel. Kenar en az 5, genişlik en çok 40,
+  alan genişliğin karesinin en az 4 katı olan kanallarda p1, p2 ve p3'te
+  kesinlik (alanla) %97-100. sayi'de %21-88: taranmış, her çizgi kalın.
+- Kalın mürekkep payı (9 piksellik kare açmadan sonra kalan, A4'te):
+  62 dolu planda en az 0.0163. sayi 0.0127-0.034, GT0602 0.0022, p en
+  çok 0.0002, image en çok 0.0002. Tarama bölgesi payı: image 0.016-0.069,
+  ötekiler en çok 0.0034.
+
+**Stil adımı** (`stil.py`, kararlar K-011). Çözümleme A4 boyutuna
+getirilmiş kopyada, boyama maskesi özgün boyuta taşınır.
+
+1. Kalın mürekkep payı 0.005'ten fazlaysa plan dolu, görüntüye dokunulmaz
+   (aynı nesne döner).
+2. Tarama: alanı en çok 100 piksel olan beyaz bileşenlerin 9 × 9 pencerede
+   yoğunluğu en az 0.3 ise o hücreler boyanır (bir piksel genişletilerek,
+   aradaki tarama çizgileri de kapanır). Tarama bölgesi sayfanın 0.008'inden
+   azsa boyanmaz. İlk sürüm bölgenin kendisini boyuyordu, boyama duvarın
+   dışına taşıyordu.
+3. Çift çizgi: yukarıdaki kanal kuralı.
+
+Stil kararı 24 planın 24'ünde doğru: image 13 taralı, p 3 ve GT0602 çift
+çizgi, sayi 7 dolu (dokunulmuyor). Mürekkebin duvarla örtüşmesi image001'de
+0.218'den 0.614'e, image021'de 0.225'ten 0.686'ya, p1'de 0.205'ten 0.527'ye.
+Yeni boyanan piksellerin %87-100'ü duvarda.
+
+**Stil adımıyla:**
+
+| kip | grup | n | duvar IoU | kapı | pencere | oda | kenar |
+|---|---|---|---|---|---|---|---|
+| kahin | image | 13 | 0.650 | 0.000 | 0.014 | 0.351 | 0.000 |
+| kahin | p | 3 | 0.684 | 0.875 | 0.235 | 0.429 | 0.000 |
+| a4 | image | 13 | 0.747 | 0.000 | 0.107 | 0.448 | 0.000 |
+| a4 | p | 3 | 0.826 | 0.970 | 0.636 | 0.750 | 0.273 |
+| a4 | I-II içi boş | 1 | 0.247 | 0.800 | 0.000 | 0.727 | 0.000 |
+| a4_katman | image | 13 | 0.732 | 0.000 | 0.065 | 0.418 | 0.000 |
+| a4_katman | p | 3 | 0.784 | 0.875 | 0.444 | 0.516 | 0.105 |
+
+- **Ölçek katmanı boyanan planlarda kötüleştiriyor.** image'da kapı
+  bulunamadığı için karar duvardan, doldurulan duvar ince görünüyor, 13
+  planın 8'inde sayfa 1.95 kat büyütülüyor (süre ortancası 12'den 40 s'ye).
+  p'de kapılar
+  CVC-FP'nin 1.6 katı, sayfa 0.58-0.68 kata küçültülüyor, p3'te doğru oda
+  8'den 4'e iniyor. `kahin` de `a4`'ten kötü: küçültmede pencerenin ince
+  çizgileri kayboluyor. Bu yüzden uygulamada boyanan planda ölçek katmanı
+  atlanıyor, tarama kipinde sayfa A4 boyutuna getiriliyor. Dayanak 16 plan.
+- **Taralı planlarda kapı hiç bulunmuyor.** image grubunda kapı kasası
+  ince çift çizgili küçük bir parça (kenarı ince olduğu için doldurulmuyor),
+  kapı kanadı çizgi değil ince bir dikdörtgen. Kapı yayı ikilemeden sağ
+  çıkıyor ama boşluk yaydan geniş görünüyor.
+- **Uygulama ayarıyla, tarama kipi** (boyandıysa `a4`, değilse
+  `a4_katman`), 24 plan: duvar IoU 0.130'dan 0.574'e, kapı 0.286'dan
+  0.369'a, pencere 0.049'dan 0.100'e, oda 0.197'den 0.459'a, kenar
+  0.053'ten 0.076'ya. sayi birebir aynı.
+
+**Bozmama kontrolü.** Stil kapısı 62 dolu geliştirme planında (özgün), 10
+planın 40 derecelik sentetik fotoğraf sayfasında, örnek evin taramasında ve
+üç fotoğrafında, eşyalı planın taramasında ve elle köşe sayfasında "dolu"
+dedi (kalın mürekkep payı en az 0.0163). Dolu planda fonksiyon girdinin
+kendisini döndürüyor, akışa aynı görüntü gidiyor. Kapının süresi 0.01 s.
+
+**Fotoğraf** (`foto` kipi, 25 derece, otomatik köşe, uygulamadaki
+`fotograftan_coz`, ölçek katmanı açık). İlk sürümde stil adımı fotoğrafta
+taralı planı tanımadı: 13 planın 8'i dolu, 5'i çift çizgi sanıldı, duvar
+IoU 0.046. Sık tarama (A4'te 2-3 piksel aralık) bulanıklık ve JPEG ile açık
+gri bir şeride dönüyor (kâğıt 251, şerit 215-230). Otsu onu mürekkep sayıyor
+(eşik 214-233), fotoğraf ikilemesi (kâğıt-50, 201) kâğıt sayıyor, akış
+duvarı görmüyor. Eklenen adım (`stil.acik_seritler`): Otsu eşiği
+kâğıt-50'nin üstündeyse kalın (9 piksellik açma) ve dar (en çok 60 piksel)
+koyu şeritlerin açık kısmı boyanır. Şerit iki eşikle aranır (Otsu+2 ve
+kâğıt-25), sonuç eşiğe çok duyarlı: Otsu'nun "≤ eşik"i yerine "< eşik"
+almak image007'de duvarın mürekkep payını 0.80'den 0.70'e düşürdü.
+
+- Dolu planlarda Otsu eşiği 151-157, kâğıt-50 201: adım hiçbir şey yapmıyor.
+  62 dolu planın 20 ve 40 derecelik fotoğraflarında 124 sayfanın hiçbirine
+  dokunulmadı (`results/stil/dolu_foto_kontrol.txt`).
+- Taralı fotoğraflarda duvarın mürekkep payı 0.11-0.37'den 0.31-0.97'ye
+  (ortanca yaklaşık 0.67), boyananın %79-94'ü duvarda.
+
+| grup | n | stil adımı | duvar IoU | kapı | pencere | oda | kenar |
+|---|---|---|---|---|---|---|---|
+| image | 13 | yok | 0.052 | 0.000 | 0.000 | 0.040 | 0.000 |
+| image | 13 | var | 0.314 | 0.000 | 0.000 | 0.264 | 0.000 |
+| p | 3 | yok | 0.009 | 0.000 | 0.000 | 0.000 | 0.000 |
+| p | 3 | var | 0.766 | 0.941 | 0.071 | 0.340 | 0.160 |
+| hepsi | 24 | yok | 0.098 | 0.177 | 0.005 | 0.187 | 0.059 |
+| hepsi | 24 | var | 0.334 | 0.267 | 0.009 | 0.317 | 0.072 |
+
+- image'da sonuç ikiye bölünüyor: 5 planda duvar IoU 0.50-0.60 (doğru oda
+  3-9), 2 planda 0.28-0.33, 6 planda 0.06-0.18. Fotoğrafta stil 12
+  planda taralı, 1 planda çift çizgi.
+- p'de fotoğraf taramadan kötü (oda 0.340 ile 0.750, pencere 0.071 ile
+  0.636): bulanıklık pencerenin ince çizgilerini siliyor.
+- GT0602 fotoğrafta "bilinmiyor" (kanal bulunamadı), sonuç stil adımı
+  olmadan aynı.
+- sayi birebir aynı (dolu).
+
+**Sınırlar:** fotoğraflar sentetik. Gerçek telefon fotoğrafında taramanın
+çözülüp çözülmeyeceği kamera çözünürlüğüne ve uzaklığa bağlı (A4'te 0.2-0.3
+mm aralık), ölçülmedi. Kurallar 16 planla seçildi (taralının hepsi image
+grubu), test bölümünde ölçülmedi. Renkli dolgulu planla birlikte
+denenmedi.

@@ -23,6 +23,7 @@ from floorplan_parser.foto import fotograftan_coz, kagit_bul, kose_sirala
 from floorplan_parser.gorsel import VARSAYILAN_LEJANT, graf_sozluk, kapi_ortasi, katmanlar, lejant
 from floorplan_parser.oda import DIS
 from floorplan_parser.olcek import Olcek, olcekli_coz
+from floorplan_parser.stil import Stil, a4_olcekle, duvar_doldur
 
 ONIZLEME = 1600  # köşe ekranının uzun kenarı (piksel)
 SONUC_BOYU = 2000  # sonuç görüntülerinin uzun kenarı
@@ -40,6 +41,16 @@ class Sonuc:
     kose_kaynagi: str  # OTOMATIK, ELLE ya da TARAMA
     sure: float
     olcek: Olcek | None = None  # ölçek normalleştirme kapalıysa None
+    stil: Stil | None = None  # duvar stili adımı kapalıysa None
+
+
+STIL_ADI = {
+    "dolu": "solid",
+    "taralı": "hatched",
+    "çift çizgi": "double line",
+    "taralı ve çift çizgi": "hatched and double line",
+    "bilinmiyor": "unknown",
+}
 
 
 def gri_yap(goruntu: np.ndarray) -> np.ndarray:
@@ -89,26 +100,40 @@ def onizleme(
 
 
 def coz(
-    foto: np.ndarray, tiklanan: list | None = None, tarama: bool = False, olcek: bool = False
+    foto: np.ndarray,
+    tiklanan: list | None = None,
+    tarama: bool = False,
+    olcek: bool = False,
+    stil: bool = False,
 ) -> Sonuc:
     """Tek girdi için uçtan uca. ``tiklanan`` dört nokta ise köşeler onlar.
     Değilse kâğıt aranır, bulunamazsa ValueError. ``olcek``: sayfa önce
-    ölçek normalleştirmeden geçer (K-014)."""
+    ölçek normalleştirmeden geçer (K-014). ``stil``: taralı ve çift çizgili
+    duvar boyanır (K-011). Boyandıysa ölçek normalleştirme atlanır, taramada
+    sayfa A4 boyutuna getirilir."""
     gri = gri_yap(foto)
     t0 = time.perf_counter()
     if tarama:
+        st = None
+        if stil:
+            gri, st = duvar_doldur(gri)
+            if st.boyandi:
+                gri, _ = a4_olcekle(gri)
+                olcek = False
         if not olcek:
-            return Sonuc(gri, plani_coz(gri), None, TARAMA, time.perf_counter() - t0)
+            return Sonuc(gri, plani_coz(gri), None, TARAMA, time.perf_counter() - t0, None, st)
         s, sayfa, o = olcekli_coz(gri, plani_coz)
-        return Sonuc(sayfa, s, None, TARAMA, time.perf_counter() - t0, o)
+        return Sonuc(sayfa, s, None, TARAMA, time.perf_counter() - t0, o, st)
     if tiklanan and len(tiklanan) == 4:
         kose, kaynak = kose_sirala(np.array(tiklanan, np.float64)), ELLE
     else:
         kose, kaynak = kagit_bul(gri), OTOMATIK
         if kose is None:
             raise ValueError("paper not found: click its four corners on the photo")
-    s, sayfa, _, o = fotograftan_coz(gri, kose, olcek=olcek, oranini_koru=kaynak == ELLE)
-    return Sonuc(sayfa, s, kose, kaynak, time.perf_counter() - t0, o)
+    s, sayfa, _, o, st = fotograftan_coz(
+        gri, kose, olcek=olcek, oranini_koru=kaynak == ELLE, stil=stil
+    )
+    return Sonuc(sayfa, s, kose, kaynak, time.perf_counter() - t0, o, st)
 
 
 def sonuc_goruntusu(r: Sonuc) -> np.ndarray:
@@ -183,6 +208,14 @@ def ozet(r: Sonuc) -> str:
             )
         else:
             metin += f" Scale: walls {o.kalinlik:.0f} px, within range, not rescaled."
+    st = r.stil
+    if st is not None and st.boyandi:
+        metin += (
+            f" Wall style: {STIL_ADI[st.ad]}, wall interiors filled before parsing,"
+            " scale normalization skipped."
+        )
+    elif st is not None and st.ad == "bilinmiyor":
+        metin += " Wall style: no solid, hatched or double-line walls found."
     return metin
 
 
@@ -201,6 +234,7 @@ def json_sozluk(r: Sonuc) -> dict:
         "wall_thickness_px": None if o is None or o.kalinlik is None else round(o.kalinlik, 1),
         "scale_factor": None if o is None else round(o.carpan, 3),
         "door_scale": None if o is None or o.kapi is None else round(o.kapi, 3),
+        "wall_style": None if r.stil is None else STIL_ADI[r.stil.ad],
         "time_s": round(r.sure, 2),
     }
     return d
@@ -267,12 +301,12 @@ def uygulama():
         return g, tiklanan, mesaj
 
     # Gradio ilerleme çubuğunu varsayılan değerden tanıyor.
-    def calistir(foto, tiklanan, tarama, olcekle, ilerleme=gr.Progress()):  # noqa: B008
+    def calistir(foto, tiklanan, tarama, olcekle, stil, ilerleme=gr.Progress()):  # noqa: B008
         if foto is None:
             raise gr.Error("Upload a photo or a scan first.")
         ilerleme(0.1, desc="Parsing")
         try:
-            r = coz(foto, tiklanan, tarama, olcekle)
+            r = coz(foto, tiklanan, tarama, olcekle, stil)
         except ValueError as e:
             raise gr.Error(str(e)) from e
         d = json_sozluk(r)
@@ -301,6 +335,7 @@ def uygulama():
                 olcekle = gr.Checkbox(
                     label="Normalize drawing scale (from wall thickness)", value=True
                 )
+                stil = gr.Checkbox(label="Detect hatched and double-line walls", value=True)
                 with gr.Row():
                     ornek_d = gr.Button("Sample photo")
                     sifirla_d = gr.Button("Reset corners")
@@ -328,7 +363,7 @@ def uygulama():
         ornek_d.click(ornek_yaz, None, giris)
         coz_d.click(
             calistir,
-            [foto, tiklanan, tarama, olcekle],
+            [foto, tiklanan, tarama, olcekle, stil],
             [sonuc_g, graf_g, sayfa_g, json_g, dosya, ozet_md],
         )
     return demo
