@@ -532,6 +532,11 @@ HTTP): örnek ev fotoğrafı sunucuda 10.3 s, kullanıcı için toplam 26 s
 fotoğraf sunucuda 9.0 s. İlk yüklemede ölçek katmanı örnek evi bozdu (0
 kapı), düzeltildi (K-014). Telefondan denenmedi.
 
+İkinci yükleme (2026-11-29, `a83a345`, eşyalı plan düzeltmeleri): canlı
+istekle eşyalı plan tarama kipinde sunucuda 7.4 s'de 5 kapı, 10 pencere, 5
+oda (yereldeki öğe eşleştirmesiyle aynı), örnek ev değişmedi (8, 13, 8,
+9.6 s). Elle köşe yolu canlıda denenmedi, API'den tıklama gönderilemiyor.
+
 ## K-014: Ölçek normalleştirme: duvar kalınlığından, geçerli (2026-11-29)
 
 Akışın piksel eşikleri CVC-FP ölçeğine göre: duvar çekirdeği 13, kapı
