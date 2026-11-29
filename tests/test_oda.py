@@ -122,3 +122,39 @@ def test_havza_l_odayi_bolmez():
     kapali[50:650, 50:350] = 0  # dikey kol, 300 px geniş
     _, havza = odalar(kapali, OdaKural(havza_cekirdek=45))
     assert len(havza) == 1
+
+
+def _iki_oda_aciklikli() -> np.ndarray:
+    """İki oda, aradaki duvarda kapı yayı çizilmemiş 120 piksellik açıklık, bir
+    oda içinde ince çift çizgili pencere. CVC-FP ölçeğinde (duvar 30 px)."""
+    import cv2
+
+    g = np.full((1400, 2000), 255, np.uint8)
+    cv2.rectangle(g, (200, 200), (1800, 1200), 0, 30)
+    cv2.rectangle(g, (985, 200), (1015, 640), 0, -1)  # ara duvar, 640-760 açık
+    cv2.rectangle(g, (985, 760), (1015, 1200), 0, -1)
+    return g
+
+
+def test_kapisiz_aciklik_gecis_kenari():
+    from floorplan_parser.akis import plani_coz
+    from floorplan_parser.gorsel import graf_sozluk, kenar_sayilari
+
+    s = plani_coz(_iki_oda_aciklikli())
+    odalar = [n for n in s.graf.nodes if n != DIS]
+    assert len(odalar) == 2
+    assert kenar_sayilari(s) == (0, 1)
+    ((_, _, d),) = s.graf.edges(data=True)
+    assert "gecis" in d and "kapi" not in d
+    kenar = graf_sozluk(s)["edges"][0]
+    assert kenar["type"] == "opening" and kenar["door"] is None
+
+
+def test_gecis_kapali_ise_kenar_yok():
+    from dataclasses import replace
+
+    from floorplan_parser.akis import plani_coz
+    from floorplan_parser.oda import VARSAYILAN_ODA_KURAL
+
+    s = plani_coz(_iki_oda_aciklikli(), oda_kural=replace(VARSAYILAN_ODA_KURAL, gecis_kenari=False))
+    assert s.graf.number_of_edges() == 0

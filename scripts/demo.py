@@ -25,6 +25,7 @@ from floorplan_parser.gorsel import (
     cevap_katmanlari,
     graf_sozluk,
     katmanlar,
+    kenar_sayilari,
     lejant,
 )
 from floorplan_parser.goruntu import oku, yaz
@@ -66,7 +67,7 @@ def main() -> None:
     print(
         f"  walls: {len(s.kalin_parcalar)} thick + {len(s.ince_parcalar)} thin segments"
         f"   doors: {len(s.kapilar)}   windows: {len(s.pencereler)}"
-        f"   rooms: {n_oda}   door edges: {s.graf.number_of_edges()}"
+        f"   rooms: {n_oda}   door edges: {kenar_sayilari(s)[0]}"
     )
 
     cikti = Path(a.cikti)

@@ -1557,3 +1557,52 @@ sayılarına uygulanınca (ölçüm değil, kuralın kâğıt üstünde uygulanm
 "iyi" çıkan 4 sonucun hiçbirinde uyarı yok. Taramada "başarısız" 5 planın
 4'ünde, fotoğrafta 7'sinin 5'inde uyarı var. Kaçanlar c09 (odalar dışarı
 sızıyor, sayılar olağan) ve c14 fotoğrafta.
+
+## §24 Pencere çubuğu ve geçiş kenarı (2026-11-30)
+
+§23'ün en sık iki hatası: oda tanınmayan pencereden dışarı sızıyor,
+kapısı yay olarak çizilmemiş planda graf bağlantısız (kararlar K-009 ek).
+
+**Pencere çubuğu.** Teşhis (c09): salonun çevresinin büyük kısmı ince çift
+çizgili cumba penceresi. Pencere bulucu uzun (sol duvarda 535 piksel, geniş
+boşluk aralığı 150-450) ve kısa köşe parçaları arasındaki pencereleri
+tanımıyor. Boşluk kapanmayınca salon, ayak izinin (301 piksellik kapama)
+cumbanın dışında kalan içbükey kısmına akıyor. Birleşen bölgenin çevresinin
+%80'inden azı duvar olduğu için dış sayılıyor (§10'daki kural). Prototipte:
+
+- 15 piksellik kapama pencerenin iki çizgisini birleştirmedi (aralık
+  yaklaşık 40, çaprazda 57 piksel). 61 piksel gerekti.
+- Duvarın 5 piksel çevresini çıkarmak yetmedi, pencerenin dış çizgisi köşe
+  parçasının etrafından dolaşıp yandaki pencereye bağlanıyordu. 13 piksel.
+- c02'de başlık yazısı ("GROUND FLOOR PLAN") çubuk oldu, bina ile yazı
+  arasında iki sahte oda çıktı. Mürekkep doluluğu ayırmıyor (pencere
+  0.13-0.36, yazı 0.31). İçinden çubuk boyunun en az %60'ı kadar bir ince
+  çizgi geçme şartı ayırıyor.
+
+| | oda D/F/E | oda F1 | kenar D/F/E | kenar F1 |
+|---|---|---|---|---|
+| geliştirme, önce | 433/71/169 | 0.783 | 152/189/282 | 0.392 |
+| geliştirme, çubukla | 440/73/162 | 0.789 | 154/191/280 | 0.395 |
+
+- 62 planın 8'i değişti: 6'sında oda düzeldi, 2'sinde birer fazla oda, birinde
+  doğru kenar 3'ten 1'e. Duvar, kapı ve pencere birebir aynı.
+- Sentetik fotoğraf, kâğıda göre ikileme, ilk 20 plan (240 satır, `results/
+  foto/foto_deney_kagit_cubuk20.csv`): duvar, kapı, pencere aynı, oda F1
+  0.817'den 0.820'ye, kenar 0.489'dan 0.492'ye. Değişen 15 satırın hiçbirinde
+  fazla oda artmadı.
+- Gerçek dünya (A4 tarama): c09'da oda 3'ten 6'ya (salon, oturma, yemek tek
+  oda olarak bulunuyor, plan açık düzen). c01, c02, c05, c07, c08, c11, c15
+  aynı.
+
+**Geçiş kenarı.** Geliştirmede kenar ölçüsü değişmiyor (yalnız kapı
+kenarları sayılıyor, 62 planda bütün ölçüler çubuklu koşuyla birebir aynı,
+`scripts/gecis_deney.py`). 112 geçiş bulundu. 56'sının iki ucu cevaptaki
+odalarla eşleşiyor, bunların 17'si cevapta o iki oda arasındaki bir kapı
+kenarına denk (kapı yayı bulunamamış, bağlantı geçişle geliyor). Kalan 39
+doğrulanamıyor: CVC-FP cevabında kapısız açıklık kenar değil.
+
+Gerçek dünya (A4 tarama, görüntüyle): c02'de 3 geçiş, üçü de gerçek kapısız
+açıklık (salon ile merdiven, mutfak ve koridor), graf tamamen bağlı. c15'te
+(kapılar boşluk olarak çizilmiş) 14 geçiş, yatak odası ve salon
+arasındakiler doğru, merdiven basamakları ayrı oda sanıldığı için oradakiler
+gürültü. c12'de 7, c11'de 0.

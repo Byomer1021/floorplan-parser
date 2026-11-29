@@ -26,7 +26,7 @@ from floorplan_parser.duvar import (
     Parca,
     iki_olcekli_duvarlar,
 )
-from floorplan_parser.oda import VARSAYILAN_ODA_KURAL, OdaKural, oda_grafi
+from floorplan_parser.oda import VARSAYILAN_ODA_KURAL, OdaKural, oda_grafi, pencere_cubuklari
 from floorplan_parser.onisleme import delik_doldur, ikile
 
 
@@ -70,12 +70,17 @@ def plani_coz(
         parcalar, duvar, yalniz_hizali=oda_kural.hizali_bosluk, yan_suzgec=oda_kural.yan_suzgec
     )
     kismi = [Bosluk(k.mentese, k.kapali_uc, 0.0) for k in kismi_kapilar or []]
+    # Pencere çubukları yalnız oda bölmede duvar (duvar maskesine girmez).
+    oda_duvar = duvar
+    if oda_kural.pencere_cubugu:
+        oda_duvar = np.maximum(duvar, pencere_cubuklari(ikili, duvar, oda_kural))
     graf, etiket = oda_grafi(
-        duvar,
+        oda_duvar,
         kapilar,
         pencereler,
         oda_kural,
         bosluklar=parca + genis + kismi,
         ayak_bosluklari=genis,
+        gecisler=parca + genis + kismi,
     )
     return PlanSonucu(duvar, kalin_p, ince_p, kapilar, pencereler, graf, etiket)

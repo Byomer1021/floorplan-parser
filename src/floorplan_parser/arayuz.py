@@ -22,7 +22,14 @@ from matplotlib.figure import Figure
 
 from floorplan_parser.akis import PlanSonucu, plani_coz
 from floorplan_parser.foto import fotograftan_coz, kagit_bul, kose_sirala
-from floorplan_parser.gorsel import VARSAYILAN_LEJANT, graf_sozluk, kapi_ortasi, katmanlar, lejant
+from floorplan_parser.gorsel import (
+    VARSAYILAN_LEJANT,
+    graf_sozluk,
+    katmanlar,
+    kenar_ortasi,
+    kenar_sayilari,
+    lejant,
+)
 from floorplan_parser.oda import DIS
 from floorplan_parser.olcek import Olcek, olcekli_coz
 from floorplan_parser.stil import Stil, a4_olcekle, duvar_doldur
@@ -163,23 +170,35 @@ def graf_goruntusu(r: Sonuc) -> np.ndarray:
     ax.imshow(r.sayfa, cmap="gray", alpha=0.25, vmin=0, vmax=255)
     merkez = {u: d["merkez"] for u, d in s.graf.nodes(data=True) if u != DIS}
     for u, v, d in s.graf.edges(data=True):
-        kapi = kapi_ortasi(s.kapilar[d["kapi"]])
+        kapi = kenar_ortasi(s, d)
         uclar = [merkez[x] for x in (u, v) if x in merkez]
+        gecis = "kapi" not in d
         for c in uclar:
-            ax.plot([c[0], kapi[0]], [c[1], kapi[1]], color="black", lw=1.5, zorder=2)
+            ax.plot(
+                [c[0], kapi[0]],
+                [c[1], kapi[1]],
+                color="gray" if gecis else "black",
+                lw=1.5,
+                ls="--" if gecis else "-",
+                zorder=2,
+            )
         if DIS in (u, v):
             ax.scatter(*kapi, s=160, facecolors="none", edgecolors="gray", lw=2, zorder=3)
-        ax.scatter(*kapi, s=30, color="#dc2828", zorder=4)
+        if gecis:
+            ax.scatter(*kapi, s=30, color="gray", marker="s", zorder=4)
+        else:
+            ax.scatter(*kapi, s=30, color="#dc2828", zorder=4)
     for u, c in merkez.items():
         ax.scatter(*c, s=500, color="white", edgecolors="black", lw=1.5, zorder=5)
         ax.text(*c, f"R{u}", ha="center", va="center", fontsize=9, zorder=6)
     ax.set_xlim(0, w)
     ax.set_ylim(h, 0)
     ax.set_axis_off()
-    ax.set_title(
-        f"{len(merkez)} rooms, {s.graf.number_of_edges()} door connections "
-        "(red: door, gray ring: exit)"
-    )
+    n_kapi, n_gecis = kenar_sayilari(s)
+    baslik = f"{len(merkez)} rooms, {n_kapi} door connections"
+    if n_gecis:
+        baslik += f", {n_gecis} openings"
+    ax.set_title(baslik + " (red: door, gray square: opening without door, gray ring: exit)")
     fig.tight_layout()
     tuval = FigureCanvasAgg(fig)
     tuval.draw()
@@ -198,10 +217,17 @@ def uyarilar(r: Sonuc) -> list[str]:
             "decorated or textured plans are not supported yet."
         )
     elif not s.kapilar:
-        out.append(
-            "No doors found: this plan may draw doors as plain openings or symbols "
-            "instead of swing arcs, so the room graph has no connections."
-        )
+        _, n_gecis = kenar_sayilari(s)
+        if n_gecis:
+            out.append(
+                "No door swings found: rooms are connected only through openings in the "
+                f"walls ({n_gecis}). This plan may draw doors without swing arcs."
+            )
+        else:
+            out.append(
+                "No doors found: this plan may draw doors as plain openings or symbols "
+                "instead of swing arcs, so the room graph has no connections."
+            )
     if n_oda > UYARI_ODA:
         out.append(
             f"Unusually many rooms ({n_oda}): furniture, hatching or decoration may be "
@@ -272,9 +298,11 @@ def ozet(r: Sonuc) -> str:
         TARAMA: "scan, no paper detection",
     }[r.kose_kaynagi]
     n_oda = s.graf.number_of_nodes() - 1
+    n_kapi, n_gecis = kenar_sayilari(s)
+    gecis = f", {n_gecis} openings" if n_gecis else ""
     metin = (
         f"**{len(s.kapilar)} doors, {len(s.pencereler)} windows, {n_oda} rooms, "
-        f"{s.graf.number_of_edges()} door connections** in {r.sure:.1f} s ({kaynak})."
+        f"{n_kapi} door connections{gecis}** in {r.sure:.1f} s ({kaynak})."
     )
     o = r.olcek
     if o is not None:

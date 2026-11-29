@@ -181,7 +181,13 @@ def plan_puani(s, c, cevap_duvar: np.ndarray) -> dict:
         e: oda_c[j].id for e, j, _ in bolge_eslesmeleri(s.oda_etiket, [n.noktalar for n in oda_c])
     }
     cevap_kenar = cevap_kenarlari(c)
-    oda_oda = [(u, v, d["kapi"]) for u, v, d in s.graf.edges(data=True) if DIS not in (u, v)]
+    # Kenar ölçüsü yalnız kapı kenarları: cevaptaki kenarlar kapı çokgenlerinden.
+    # Geçiş kenarları (``oda.gecis_kenarlari``) sayılmaz.
+    oda_oda = [
+        (u, v, d["kapi"])
+        for u, v, d in s.graf.edges(data=True)
+        if DIS not in (u, v) and "kapi" in d
+    ]
     kenar_d = sum(
         1
         for u, v, i in oda_oda

@@ -19,5 +19,5 @@ def test_katmanlar_ve_graf_json():
     lejant(g, VARSAYILAN_LEJANT)
     d = json.loads(json.dumps(graf_sozluk(s)))
     assert len(d["rooms"]) == 2 and len(d["doors"]) == 1
-    assert d["edges"] == [{"door": 0, "rooms": [1, 2]}]
+    assert d["edges"] == [{"type": "door", "door": 0, "opening": None, "rooms": [1, 2]}]
     assert d["windows"][0]["type"] == "parallel_lines"

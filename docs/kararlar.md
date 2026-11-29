@@ -295,6 +295,30 @@ ve dolap çizgileri odaları bölüyor); köşe boşluklarını oda bölmede kap
 Kalan: kapısı kapanmayan birleşmeler (99 oda), kapı bulunamayan kenarlar
 (105). Duvarsız ayrımlar (91 oda) bu yöntemle bulunamaz.
 
+**Ek (2026-11-30, gerçek dünya planları, [olcumler §24](olcumler.md)):**
+
+- **Pencere çubuğu** (`oda.pencere_cubuklari`, varsayılan açık). Modern
+  planlarda pencere duvar boşluğunda iki ya da üç paralel ince çizgi. Pencere
+  bulucu uzun, eğik ya da kısa duvar parçaları arasındaki pencereleri
+  tanımayınca oda ayak izinin içbükey kısmına akıyor ve dış sayılıyordu (bir
+  planda salon, oturma ve yemek odası). Duvarın çevresi dışındaki ince
+  mürekkep 61 piksellik kareyle kapanır, paralel çizgiler çubuğa döner. Eni
+  15-80, boyu en az 100 piksel, iki ucu duvara değen ve içinden boyunun en
+  az %60'ı kadar bir çizgi geçen çubuk yalnız oda bölmede duvar sayılır.
+  Son şart yazı satırlarını eliyor. Tek ince çizgi kapamadan sonra ince
+  kalıyor, böylece ikinci turda bırakılan "ince sınır çizgileri"nin mobilya
+  sorunu yok. Geliştirmede oda F1 0.783'ten 0.789'a, kenar 0.392'den
+  0.395'e, duvar, kapı ve pencere aynı.
+- **Geçiş kenarı** (`oda.gecis_kenarlari`, varsayılan açık). Kapı yayı
+  çizilmemiş planlarda (kapı yerine boşluk, yazılı kutu) graf
+  bağlantısızdı. Odaları kapatan boşluklardan iki yanında iki farklı oda
+  olan, eni 50-450 piksel, kapı ve pencere boşluğu olmayanlar grafa `gecis`
+  kenarı olarak girer (aralarında kapı olmayan oda çifti başına en çok bir).
+  Dışa açılan boşluk geçiş sayılmaz, çoğu tanınmamış pencere. Kenar ölçüsü
+  yalnız kapı kenarları (CVC-FP cevabında kenar kapıdan tanımlı), bu yüzden
+  ölçüler değişmez. Görselde gri kesikli çizgi ve gri kare, JSON'da
+  `"type": "opening"`.
+
 **2026-10-18, üçüncü tur: havza bölütleme** ([olcumler §11](olcumler.md)):
 bağlı bileşen yerine uzaklık dönüşümü + watershed (çekirdek eşiği 45 px,
 geniş geçitte birleşme 0.8). Tek bir kapanmamış açıklık artık iki odayı

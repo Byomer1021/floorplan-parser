@@ -49,6 +49,20 @@ def kapi_ortasi(k) -> tuple[float, float]:
     return ((k.mentese[0] + k.kapali_uc[0]) / 2, (k.mentese[1] + k.kapali_uc[1]) / 2)
 
 
+def kenar_ortasi(s: PlanSonucu, d: dict) -> tuple[float, float]:
+    """Graf kenarının çizim noktası: kapının ya da geçişin ortası."""
+    if "kapi" in d:
+        return kapi_ortasi(s.kapilar[d["kapi"]])
+    a, b = d["gecis"]
+    return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+
+def kenar_sayilari(s: PlanSonucu) -> tuple[int, int]:
+    """(kapı kenarı, geçiş kenarı) sayısı."""
+    kapi = sum(1 for _, _, d in s.graf.edges(data=True) if "kapi" in d)
+    return kapi, s.graf.number_of_edges() - kapi
+
+
 def katmanlar(
     gri: np.ndarray,
     s: PlanSonucu,
@@ -75,12 +89,19 @@ def katmanlar(
     if graf:
         merkez = {u: d["merkez"] for u, d in s.graf.nodes(data=True) if u != DIS}
         for u, v, d in s.graf.edges(data=True):
-            orta = kapi_ortasi(s.kapilar[d["kapi"]])
+            orta = kenar_ortasi(s, d)
+            # Geçiş (kapı yayı olmayan açıklık) gri, kapı siyah.
+            renk = GRAF if "kapi" in d else DIS_RENK
             for w in (u, v):
                 if w in merkez:
                     a = tuple(map(round, merkez[w]))
-                    cv2.line(g, a, tuple(map(round, orta)), GRAF, kalinlik, cv2.LINE_AA)
-            cv2.circle(g, tuple(map(round, orta)), 3 * kalinlik, GRAF, -1, cv2.LINE_AA)
+                    cv2.line(g, a, tuple(map(round, orta)), renk, kalinlik, cv2.LINE_AA)
+            if "kapi" in d:
+                cv2.circle(g, tuple(map(round, orta)), 3 * kalinlik, GRAF, -1, cv2.LINE_AA)
+            else:
+                x, y = map(round, orta)
+                r = 3 * kalinlik
+                cv2.rectangle(g, (x - r, y - r), (x + r, y + r), DIS_RENK, -1)
             if DIS in (u, v):
                 cv2.circle(g, tuple(map(round, orta)), 5 * kalinlik, DIS_RENK, kalinlik)
         for w, c in merkez.items():
@@ -146,6 +167,7 @@ VARSAYILAN_LEJANT = [
     ("door", KAPI),
     ("window", PENCERE),
     ("room graph", GRAF),
+    ("opening", DIS_RENK),
 ]
 
 
@@ -186,7 +208,9 @@ def graf_sozluk(s: PlanSonucu) -> dict:
         ],
         "edges": [
             {
-                "door": int(d["kapi"]),
+                "type": "door" if "kapi" in d else "opening",
+                "door": int(d["kapi"]) if "kapi" in d else None,
+                "opening": None if "kapi" in d else [nokta(q) for q in d["gecis"]],
                 "rooms": ["outside" if w == DIS else int(w) for w in (u, v)],
             }
             for u, v, d in s.graf.edges(data=True)

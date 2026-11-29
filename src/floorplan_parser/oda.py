@@ -58,6 +58,25 @@ class OdaKural:
     # kapı listesine girmez. > 1 kapalı. Geliştirmede 0.95 (0.90 aynı) oda F1
     # 0.722 → 0.734, kapı ve kenar değişmedi (olcumler §14).
     kismi_kapi_esik: float = 0.95
+    # Pencere çubuğu (``pencere_cubuklari``): duvar boşluğundaki paralel ince
+    # çizgiler oda bölmede duvar sayılır. Gerçek dünya planlarında tanınmayan
+    # pencereden oda dışarı sızıyordu (olcumler §23). Geliştirmede oda F1
+    # 0.783 → 0.789, kenar 0.392 → 0.395, duvar/kapı/pencere aynı (§24).
+    pencere_cubugu: bool = True
+    cubuk_kapama: int = 61  # paralel çizgileri birleştiren kare (px)
+    cubuk_en: tuple[int, int] = (15, 80)  # birleşmiş çubuğun eni
+    cubuk_boy: int = 100  # en az boy (px)
+    cubuk_oran: float = 2.5  # boy / en en az
+    cubuk_pay: int = 13  # duvarın çevresinden çıkarılan şerit (px)
+    cubuk_uc: int = 16  # uçların duvara uzaklığı en çok (px)
+    cubuk_cizgi: float = 0.6  # içindeki en uzun ince çizgi / çubuk boyu en az
+    # Geçiş kenarı (``gecis_kenarlari``): kapı yayı çizilmemiş açıklıklar
+    # (kapı yerine boşluk, yazılı kutu) iki odayı bağlar. Gerçek dünya
+    # planlarının 6'sında kapı yay olarak çizilmemişti, graf bağlantısızdı
+    # (olcumler §23). Değerlendirmedeki kenar ölçüsü yalnız kapı kenarları.
+    gecis_kenari: bool = True
+    gecis_en: tuple[int, int] = (50, 450)  # boşluğun eni (px)
+    gecis_uzak: int = 40  # kapı ve pencere boşluğuna orta noktası en az bu kadar
 
 
 VARSAYILAN_ODA_KURAL = OdaKural()
@@ -130,6 +149,59 @@ def ince_sinirlar(
         if degiyor:
             cv2.line(m, tuple(map(round, a)), tuple(map(round, b)), 255, 3)
     return m
+
+
+def pencere_cubuklari(
+    ikili: np.ndarray, duvar_maske: np.ndarray, kural: OdaKural = VARSAYILAN_ODA_KURAL
+) -> np.ndarray:
+    """Yalnız oda bölme için pencere çubukları (255).
+
+    Modern planlarda pencere duvar boşluğunda iki ya da üç paralel ince çizgi.
+    Pencere bulucu uzun, eğik ya da kısa duvar parçaları arasındaki
+    pencereleri tanımayınca boşluk kapanmıyor, oda ayak izinin içbükey
+    kısmına akıp dış sayılıyor (olcumler §23). Duvarın çevresi dışındaki
+    ince mürekkep ``cubuk_kapama`` karesiyle kapanır: aralığı bundan dar
+    paralel çizgiler tek bir çubuğa döner, tek çizgi ince kalır. Eni
+    ``cubuk_en`` aralığında, uzun ve iki ucu da duvara değen çubuklar
+    tutulur. ``ince_sinirlar`` (tek ince çizgi) mobilya çizgileri yüzünden
+    bırakılmıştı (olcumler §10).
+    """
+    yakin = cv2.dilate(duvar_maske, np.ones((kural.cubuk_pay, kural.cubuk_pay), np.uint8))
+    ince = cv2.bitwise_and(ikili, cv2.bitwise_not(yakin))
+    k = kural.cubuk_kapama
+    kapali = cv2.morphologyEx(ince, cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))
+    n, etiket, istat, _ = cv2.connectedComponentsWithStats(kapali, connectivity=8)
+    # Çubuğun içindeki ince çizgiler: pencerede çubuğu boydan boya geçer,
+    # yazıdan oluşan çubukta (başlık, etiket) harfler kısa.
+    _, ince_et, ince_ist, _ = cv2.connectedComponentsWithStats(ince, connectivity=8)
+    ince_boy = np.hypot(ince_ist[:, 2], ince_ist[:, 3])
+    uzak = cv2.distanceTransform((duvar_maske == 0).astype(np.uint8), cv2.DIST_L2, 3)
+    h, w = duvar_maske.shape
+    en_az, en_cok = kural.cubuk_en
+    tut = np.zeros(n, bool)
+    for i in range(1, n):
+        x, y, gen, yuk, alan = istat[i]
+        if alan < kural.cubuk_boy * en_az or max(gen, yuk) < kural.cubuk_boy * 0.7:
+            continue
+        ys, xs = np.nonzero(etiket[y : y + yuk, x : x + gen] == i)
+        nokta = np.stack([xs + x, ys + y], 1).astype(np.float32)
+        (cx, cy), (a, b), aci = cv2.minAreaRect(nokta)
+        boy, en = max(a, b), min(a, b)
+        if not (en_az <= en <= en_cok and boy >= kural.cubuk_boy and boy >= kural.cubuk_oran * en):
+            continue
+        icindeki = ince_et[y : y + yuk, x : x + gen][
+            (etiket[y : y + yuk, x : x + gen] == i) & (ince[y : y + yuk, x : x + gen] > 0)
+        ]
+        if not len(icindeki) or ince_boy[np.unique(icindeki)].max() < kural.cubuk_cizgi * boy:
+            continue
+        t = np.deg2rad(aci if a >= b else aci + 90)
+        d = np.array([np.cos(t), np.sin(t)])
+        uclar = [np.array([cx, cy]) + s * (boy / 2 + kural.cubuk_uc) * d for s in (-1, 1)]
+        tut[i] = all(
+            0 <= q[0] < w and 0 <= q[1] < h and uzak[int(q[1]), int(q[0])] <= kural.cubuk_uc
+            for q in uclar
+        )
+    return np.where(tut[etiket], 255, 0).astype(np.uint8)
 
 
 def ayak_izi(duvar_maske: np.ndarray, cekirdek: int) -> np.ndarray:
@@ -303,6 +375,38 @@ def kapi_kenarlari(
     return kenarlar
 
 
+def gecis_kenarlari(
+    etiket: np.ndarray,
+    bosluklar: Sequence[Bosluk],
+    kapilar: list[Kapi],
+    pencereler: list[Pencere],
+    kural: OdaKural = VARSAYILAN_ODA_KURAL,
+) -> list[tuple[int, int, tuple[tuple[float, float], tuple[float, float]]]]:
+    """(oda, oda, (uç, uç)): iki yanında iki farklı oda olan, eni
+    ``gecis_en`` aralığındaki, kapı ve pencere boşluğu olmayan boşluklar.
+    Dışa açılan boşluk (çoğu tanınmamış pencere) geçiş sayılmaz."""
+    dolu = [((np.array(k.mentese) + np.array(k.kapali_uc)) / 2) for k in kapilar]
+    dolu += [(np.array(p.bosluk.a) + np.array(p.bosluk.b)) / 2 for p in pencereler]
+    en_az, en_cok = kural.gecis_en
+    out = []
+    for b in bosluklar:
+        a_, b_ = np.array(b.a, float), np.array(b.b, float)
+        en = float(np.linalg.norm(b_ - a_))
+        if not en_az <= en <= en_cok:
+            continue
+        m = (a_ + b_) / 2
+        if any(np.linalg.norm(m - q) < kural.gecis_uzak for q in dolu):
+            continue
+        t = (b_ - a_) / max(en, 1e-9)
+        n = np.array([-t[1], t[0]])
+        x = _yan_etiketi(etiket, m, n, kural.yan_uzaklik)
+        y = _yan_etiketi(etiket, m, -n, kural.yan_uzaklik)
+        if x is None or y is None or x == y or DIS in (x, y):
+            continue
+        out.append((min(x, y), max(x, y), (tuple(map(float, a_)), tuple(map(float, b_)))))
+    return out
+
+
 def oda_grafi(
     duvar_maske: np.ndarray,
     kapilar: list[Kapi],
@@ -311,9 +415,12 @@ def oda_grafi(
     bosluklar: Sequence[Bosluk] = (),
     ayak_bosluklari: Sequence[Bosluk] | None = None,
     sinir_maske: np.ndarray | None = None,
+    gecisler: Sequence[Bosluk] | None = None,
 ) -> tuple[nx.MultiGraph, np.ndarray]:
     """Düğümler: odalar (``alan``, ``merkez``) ve dış (``DIS``); kenarlar:
-    kapılar (``kapi`` = kapı sırası). Etiket görüntüsü de döner.
+    kapılar (``kapi`` = kapı sırası) ve verilirse geçişler (``gecis`` = iki
+    uç, ``gecis_kenarlari``; aralarında kapı olmayan oda çifti başına en çok
+    bir). Etiket görüntüsü de döner.
 
     - ``bosluklar``: kapı/pencere olmayan, oda bölmede yine de kapatılacak
       boşluk adayları.
@@ -339,4 +446,13 @@ def oda_grafi(
     g.add_node(DIS, dis=True)
     for a, b, i in kapi_kenarlari(etiket, kapilar, kural):
         g.add_edge(a, b, kapi=i)
+    if gecisler is not None and kural.gecis_kenari:
+        for a, b, uclar in gecis_kenarlari(etiket, gecisler, kapilar, pencereler, kural):
+            if not g.has_edge(a, b):
+                g.add_edge(a, b, gecis=uclar)
     return g, etiket
+
+
+def kapi_kenari_mi(veri: dict) -> bool:
+    """Graf kenarı kapı mı (geçiş değil)."""
+    return "kapi" in veri

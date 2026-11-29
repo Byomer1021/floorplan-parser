@@ -133,7 +133,11 @@ def main() -> None:
                 e: odalar[j].id
                 for e, j, _ in bolge_eslesmeleri(etiket, [n.noktalar for n in odalar])
             }
-            oda_oda = [(u, w, d["kapi"]) for u, w, d in graf.edges(data=True) if DIS not in (u, w)]
+            oda_oda = [
+                (u, w, d["kapi"])
+                for u, w, d in graf.edges(data=True)
+                if DIS not in (u, w) and "kapi" in d
+            ]
             dogru = sum(
                 1
                 for u, w, i in oda_oda
