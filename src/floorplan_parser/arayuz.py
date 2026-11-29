@@ -8,6 +8,8 @@ Başlatma: ``uv run --group arayuz python scripts/arayuz.py``
 """
 
 import json
+import multiprocessing as mp
+import os
 import tempfile
 import time
 from dataclasses import dataclass
@@ -31,6 +33,13 @@ OTOMATIK, ELLE, TARAMA = "auto", "manual", "scan"
 # Dijital plan görüntüsünde kâğıt bulunamıyor. Tarama kipi elle köşe
 # seçmekten daha iyi sonuç veriyor ve 4 kat hızlı (olcumler §21).
 DIJITAL_IPUCU = " A digital plan image or a scan, not a photo? Tick 'Input is a scan' instead."
+# Arayüzde bir çözümün en uzun süresi (saniye). Gerçek dünyadan bir planda
+# (tuğla desenli duvar) akış 441 s sürdü, sayfa donuk kaldı (olcumler §23).
+SURE_SINIRI = float(os.environ.get("FLOORPLAN_SURE_SINIRI", "90"))
+# Şüpheli sonuç eşikleri. Geliştirmenin 62 dolu planında bulunan en çok
+# kapı 18, pencere 15, oda 17. Gerçek dünya setinde çöp çıkan sonuçlarda
+# kapı 25-169, pencere 33-144, oda 30-67 (olcumler §23).
+UYARI_KAPI, UYARI_PENCERE, UYARI_ODA = 25, 40, 30
 
 
 @dataclass
@@ -177,6 +186,83 @@ def graf_goruntusu(r: Sonuc) -> np.ndarray:
     return np.asarray(tuval.buffer_rgba())[..., :3].copy()
 
 
+def uyarilar(r: Sonuc) -> list[str]:
+    """Sonuç şüpheliyse kullanıcıya söylenecekler (İngilizce). Eşikler
+    ``UYARI_*``. Hiç oda yoksa ya da oda var ama kapı yoksa da."""
+    s = r.plan
+    n_oda = s.graf.number_of_nodes() - 1
+    out = []
+    if n_oda == 0:
+        out.append(
+            "No rooms found: the walls were not recognized. Thin-line CAD drawings and "
+            "decorated or textured plans are not supported yet."
+        )
+    elif not s.kapilar:
+        out.append(
+            "No doors found: this plan may draw doors as plain openings or symbols "
+            "instead of swing arcs, so the room graph has no connections."
+        )
+    if n_oda > UYARI_ODA:
+        out.append(
+            f"Unusually many rooms ({n_oda}): furniture, hatching or decoration may be "
+            "counted as rooms."
+        )
+    if len(s.kapilar) > UYARI_KAPI:
+        out.append(
+            f"Unusually many doors ({len(s.kapilar)}): curves in furniture or decoration "
+            "may be taken for door swings."
+        )
+    if len(s.pencereler) > UYARI_PENCERE:
+        out.append(
+            f"Unusually many windows ({len(s.pencereler)}): parallel lines outside the "
+            "walls may be taken for windows."
+        )
+    return out
+
+
+def _coz_isci(baglanti, args: tuple) -> None:
+    try:
+        baglanti.send(("ok", coz(*args)))
+    except Exception as e:  # noqa: BLE001  (hata ana sürece taşınır)
+        baglanti.send(("hata", e))
+    finally:
+        baglanti.close()
+
+
+def zamanli_coz(
+    foto: np.ndarray,
+    tiklanan: list | None = None,
+    tarama: bool = False,
+    olcek: bool = False,
+    stil: bool = False,
+    sure: float | None = None,
+) -> Sonuc:
+    """``coz`` ayrı bir süreçte, en çok ``sure`` saniye (varsayılan
+    ``SURE_SINIRI``). Aşılırsa süreç durdurulur, TimeoutError. İş parçacığı
+    dışarıdan durdurulamadığı için süreç. Windows ve Linux aynı davransın
+    diye spawn (süreç başlatma 1-3 s ekler)."""
+    sure = SURE_SINIRI if sure is None else sure
+    ctx = mp.get_context("spawn")
+    alici, verici = ctx.Pipe(duplex=False)
+    p = ctx.Process(
+        target=_coz_isci, args=(verici, (foto, tiklanan, tarama, olcek, stil)), daemon=True
+    )
+    p.start()
+    verici.close()
+    try:
+        if not alici.poll(sure):
+            raise TimeoutError(f"parsing took longer than {sure:.0f} s and was stopped")
+        durum, deger = alici.recv()
+    finally:
+        if p.is_alive():
+            p.terminate()
+        p.join(5)
+        alici.close()
+    if durum == "hata":
+        raise deger
+    return deger
+
+
 def ozet(r: Sonuc) -> str:
     """Sonucun kısa İngilizce özeti (Markdown)."""
     s = r.plan
@@ -216,6 +302,8 @@ def ozet(r: Sonuc) -> str:
         )
     elif st is not None and st.ad == "bilinmiyor":
         metin += " Wall style: no solid, hatched or double-line walls found."
+    for u in uyarilar(r):
+        metin += f"\n\n**Warning:** {u}"
     return metin
 
 
@@ -235,6 +323,7 @@ def json_sozluk(r: Sonuc) -> dict:
         "scale_factor": None if o is None else round(o.carpan, 3),
         "door_scale": None if o is None or o.kapi is None else round(o.kapi, 3),
         "wall_style": None if r.stil is None else STIL_ADI[r.stil.ad],
+        "warnings": uyarilar(r),
         "time_s": round(r.sure, 2),
     }
     return d
@@ -306,9 +395,15 @@ def uygulama():
             raise gr.Error("Upload a photo or a scan first.")
         ilerleme(0.1, desc="Parsing")
         try:
-            r = coz(foto, tiklanan, tarama, olcekle, stil)
+            r = zamanli_coz(foto, tiklanan, tarama, olcekle, stil)
         except ValueError as e:
             raise gr.Error(str(e)) from e
+        except TimeoutError as e:
+            raise gr.Error(
+                f"Parsing took longer than {SURE_SINIRI:.0f} s and was stopped. The drawing "
+                "is probably in a style this parser does not handle (textured walls, "
+                "decoration, very dense lines). Try cropping to the plan or another plan."
+            ) from e
         d = json_sozluk(r)
         yol = Path(tempfile.mkdtemp()) / "floorplan_graph.json"
         yol.write_text(json.dumps(d, indent=1), encoding="utf-8")

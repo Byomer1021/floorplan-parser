@@ -1546,3 +1546,14 @@ hariç).
 
 **Sınırlar:** tek kişinin bakışla kararı, cevap yok, sayılar kaba. Seçim
 Commons'ta bulunanla sınırlı, çoğu tarihi. Fotoğraflar sentetik.
+
+**Demo güvenliği (eklendi, K-012 ek 2).** Arayüzde çözüm ayrı bir süreçte,
+en çok 90 s (`arayuz.zamanli_coz`). Aşılırsa süreç durdurulur, kullanıcıya
+plan tarzının desteklenmediği söylenir. Şüpheli sonuçta uyarı
+(`arayuz.uyarilar`): hiç oda yok, oda var ama kapı yok, oda 30'dan, kapı
+25'ten, pencere 40'tan fazla. Eşikler geliştirmenin 62 dolu planında
+bulunan en çok sayıların (kapı 18, pencere 15, oda 17) üstünde. Bu setin
+sayılarına uygulanınca (ölçüm değil, kuralın kâğıt üstünde uygulanması):
+"iyi" çıkan 4 sonucun hiçbirinde uyarı yok. Taramada "başarısız" 5 planın
+4'ünde, fotoğrafta 7'sinin 5'inde uyarı var. Kaçanlar c09 (odalar dışarı
+sızıyor, sayılar olağan) ve c14 fotoğrafta.

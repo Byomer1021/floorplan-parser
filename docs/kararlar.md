@@ -502,6 +502,21 @@ görüntüsü, PDF'den alınmış plan) için "Input is a scan" seçeneğini
 öneriyor. Eşyalı internet planında kâğıt bulunamıyor. Tarama kipi elle köşe
 seçmekten iyi sonuç veriyor ve 4 kat hızlı ([olcumler §21](olcumler.md)).
 
+**Ek 2 (2026-11-30, demo güvenliği, [olcumler §23](olcumler.md)):** hoca
+rastgele bir plan getirecek. Gerçek dünyadan 15 planın bir kısmında sonuç
+çöp, birinde akış 441 s sürdü.
+
+- Süre sınırı: çözüm ayrı bir süreçte, en çok 90 s
+  (`arayuz.zamanli_coz`, ortam değişkeni `FLOORPLAN_SURE_SINIRI`). Aşılırsa
+  süreç durdurulur ve kullanıcıya plan tarzının desteklenmediği söylenir.
+  İş parçacığı dışarıdan durdurulamadığı için süreç. Windows ve Linux aynı
+  davransın diye spawn, süreç başlatma 1-3 s ekliyor. `app.py`'de sunucu
+  `__main__` korumasının içine alındı (spawn alt süreçte dosyayı yeniden
+  yüklüyor).
+- Uyarı (`arayuz.uyarilar`, özette ve JSON'da `warnings`): hiç oda yok, oda
+  var ama kapı yok, oda 30'dan, kapı 25'ten, pencere 40'tan fazla. Eşikler
+  62 dolu geliştirme planında bulunan en çok sayıların üstünde.
+
 ## K-013: Canlı demo: Hugging Face Spaces, geçerli (2026-11-26)
 
 Hoca demoyu yerel bir adreste görmek istemeyebilir. Seçilen: arayüz

@@ -9,6 +9,7 @@ from floorplan_parser.arayuz import (
     ELLE,
     OTOMATIK,
     TARAMA,
+    UYARI_PENCERE,
     coz,
     foto_oku,
     graf_goruntusu,
@@ -16,6 +17,8 @@ from floorplan_parser.arayuz import (
     onizleme,
     ozet,
     sonuc_goruntusu,
+    uyarilar,
+    zamanli_coz,
 )
 from floorplan_parser.foto_benzetim import FotoAyar, foto_uret
 from floorplan_parser.sentetik import ev_ciz, plan_ciz
@@ -132,3 +135,51 @@ def test_onizleme_olcegi_tiklamayi_geri_tasir(foto):
     g, k = onizleme(foto.goruntu, foto.kose, [(100.0, 200.0)])
     assert max(g.shape[:2]) <= 1600 and g.shape[2] == 3
     assert k == pytest.approx(1600 / max(foto.goruntu.shape))
+
+
+@pytest.fixture(scope="module")
+def ev_sonucu():
+    return coz(ev_ciz().goruntu, tarama=True)
+
+
+def test_dolu_planda_uyari_yok(ev_sonucu):
+    assert uyarilar(ev_sonucu) == []
+    assert "Warning" not in ozet(ev_sonucu)
+    assert json_sozluk(ev_sonucu)["input"]["warnings"] == []
+
+
+def test_bos_sayfada_oda_yok_uyarisi():
+    r = coz(np.full((1240, 1754), 255, np.uint8), tarama=True)
+    u = uyarilar(r)
+    assert len(u) == 1 and u[0].startswith("No rooms found")
+    assert "**Warning:** No rooms found" in ozet(r)
+
+
+def test_kapisiz_ve_cok_pencereli_sonuc_uyarilir(ev_sonucu):
+    from dataclasses import replace
+
+    plan = replace(
+        ev_sonucu.plan,
+        kapilar=[],
+        pencereler=ev_sonucu.plan.pencereler * (UYARI_PENCERE // 13 + 1),
+    )
+    u = uyarilar(replace(ev_sonucu, plan=plan))
+    assert any(x.startswith("No doors found") for x in u)
+    assert any(x.startswith("Unusually many windows") for x in u)
+
+
+def test_zamanli_coz_ayni_sonucu_verir(ev_sonucu):
+    r = zamanli_coz(ev_ciz().goruntu, tarama=True, sure=180)
+    assert len(r.plan.kapilar) == len(ev_sonucu.plan.kapilar)
+    assert len(r.plan.pencereler) == len(ev_sonucu.plan.pencereler)
+    assert np.array_equal(r.plan.duvar_maske, ev_sonucu.plan.duvar_maske)
+
+
+def test_zamanli_coz_sure_asiminda_durur():
+    with pytest.raises(TimeoutError):
+        zamanli_coz(ev_ciz().goruntu, tarama=True, sure=0.5)
+
+
+def test_zamanli_coz_hatayi_tasir():
+    with pytest.raises(ValueError, match="corners"):
+        zamanli_coz(np.full((600, 800), 120, np.uint8), sure=180)
