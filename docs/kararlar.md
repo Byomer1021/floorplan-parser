@@ -495,8 +495,8 @@ kenarı uçurum. Kapı yarıçapı eşiği 75, kapıların yüzde 5'lik dilimi 8
 piksel. Hedef bandın ortası, kestirim birkaç yüzde yanılsa da sayfa uçurumun
 altına düşmüyor.
 
-**Ölçülen (§20):** küçültülmüş ve büyütülmüş planlarda oda F1 0.08-0.71
-aralığından 0.73-0.78'e çıkıyor. Ölçek 1'de 62 planın 60'ına dokunulmuyor,
+**Ölçülen (§20, son sürüm):** küçültülmüş ve büyütülmüş planlarda oda F1
+0.08-0.71 aralığından 0.73-0.78'e çıkıyor. Ölçek 1'de 62 planın 60'ına dokunulmuyor,
 sonuçları birebir aynı. Dokunulan iki planda pencere biri kazandı biri
 kaybetti, toplamda pencere F1 0.838'den 0.836'ya.
 
@@ -524,23 +524,35 @@ odalar çöküyor. Bedeli örnek fotoğrafta bir pencere ve 2.5 kat süre.
 Kütüphanede (`fotograftan_coz`, `arayuz.coz`) varsayılan kapalı.
 
 **Ek (2026-11-29, Space'e ilk yüklemeden sonra):** canlı demoda örnek ev
-fotoğrafı katmanla 0 kapı verdi (katmansız 8). İki düzeltme:
+fotoğrafı katmanla 0 kapı verdi (katmansız 8). Nedeni iki şey:
 
-- **Kalem kalınlığı korunuyor.** Düz büyütme ince çizgiyi de
-  kalınlaştırıyordu. Fotoğrafta 4 piksellik kapı kanadı 1.63 katta 8 piksel
-  oldu, ince duvar eşiğini (7) geçti, ince duvar parçası 1'den 57'ye çıktı.
-  Sentetik deney bunu göstermemişti, orada küçültme kalem çizgisini de
-  inceltiyor. Artık kalın kısım ölçekleniyor, ince mürekkep iskelete
-  indirilip özgün kalınlıkta yeniden çiziliyor (`ikili_olcekle`). Fotoğraf
-  yolunda ölçekleme, kâğıda göre eşikten sonra yapılıyor.
-- **Kapıyla doğrulama.** Örnek evde duvar 28 piksel ama kapılar CVC-FP
-  boyunda, plan ölçeği doğru. Duvar kalınlığı ölçeklemeyi önerirse akış önce
-  özgün ölçekte çalışıyor. En az 3 kapının yarıçap ortancası CVC-FP'deki
-  gibiyse (91.1 pikselin 0.97-1.15 katı) sayfaya dokunulmuyor. Geliştirmede
-  bulunan 485 kapının ortancası 91.1, plan başına ortanca bunun 0.99-1.15
-  katı. Bedeli: ölçekleme gereken planda akış iki kez çalışıyor.
+- Düz büyütme kalem çizgisini de kalınlaştırıyor. Fotoğrafta 4 piksellik
+  kapı kanadı 1.63 katta 8 piksel oldu, ince duvar eşiğini (7) geçti, ince
+  duvar parçası 1'den 57'ye çıktı. Sentetik deney bunu göstermemişti, orada
+  küçültme kalem çizgisini de inceltiyor.
+- Örnek evde duvar kalınlığı ölçeği yanlış gösteriyor: duvar 28 piksel
+  (ölçek 0.65) ama kapılar CVC-FP boyunda (0.98). Plan aslında doğru
+  ölçekte, büyütülmesi gerekmiyordu.
 
-Sonuç: örnek ev fotoğrafında katmanla 8 kapı, 13 pencere, 8 oda (üç
-fotoğrafta), ölçeklenmiyor. Yukarıdaki ölçülen sayılar ilk sürümün (düz
-büyütme, kapı kontrolü yok). Son sürüm 62 planda yeniden ölçülüyor
-(§20).
+**Kapıyla doğrulama (geçerli).** Duvar kalınlığı ölçeklemeyi önerirse akış
+önce özgün ölçekte çalışıyor ve bulunan kapılara bakılıyor. Geliştirmede
+bulunan 485 kapının yarıçap ortancası 91.1 piksel, plan başına ortanca bunun
+0.99-1.15 katı. En az 3 kapı varsa ve kapı ölçeği duvar ölçeğinden 1.25
+kattan fazla ayrışıyorsa kapıya güveniliyor: kapı ölçeği 0.97-1.15
+arasındaysa sayfaya dokunulmuyor, değilse çarpan kapıdan. Sentetik
+ölçeklenmiş planlarda kapı ölçeği hesaplanan 186 satırın hiçbirinde ayrışma
+1.25'i geçmedi, orada katman ilk sürümle aynı çalışıyor. Bedeli: ölçekleme
+önerilen planda akış iki kez çalışıyor.
+
+**Kalem kalınlığını korumak (denendi, bırakıldı).** Büyütmeden sonra 9
+pikselden ince mürekkep iskelete indirilip özgün kalınlıkta yeniden
+çizildi. Örnek ev düzeldi ama 62 planda ölçeklenen bütün koşullar çöktü:
+oda F1 0.5 katta 0.734'ten 0.144'e, 0.85 katta 0.746'dan 0.142'ye, 1.25
+katta 0.756'dan 0.178'e. CVC-FP'nin ince bölme duvarları (7-13 piksel) 9
+piksel sınırının altına düşüp 3 piksellik çizgiye dönüştü, odalar birleşti
+(§20). Kalem ile ince duvarı tek bir piksel eşiği ayıramıyor. Örnek evi
+kapıyla doğrulama zaten kurtarıyor.
+
+Kalan risk: kapıları da duvarlarıyla birlikte küçük çizilmiş gerçek bir
+planda büyütme kalem çizgilerini kalınlaştırır. Bu, gerçek planla
+ölçülmedi.

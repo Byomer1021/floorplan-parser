@@ -10,8 +10,6 @@ from floorplan_parser.olcek import (
     KAPI_REFERANS,
     REFERANS,
     Olcek,
-    ikili_olcekle,
-    kalem_kalinligi,
     kalinlik_kestir,
     kapiyla_dogrula,
     normallestir,
@@ -91,30 +89,20 @@ def test_matris_ozgun_koordinati_tasir():
     assert p[:2] == pytest.approx([100 * o.carpan, 200 * o.carpan])
 
 
-def _cizgi_kalinligi(ikili: np.ndarray, x: int, y: int) -> int:
-    """(x, y) yakınındaki yatay çizginin o sütundaki kalınlığı (piksel)."""
-    return int((ikili[y - 12 : y + 12, x] > 0).sum())
-
-
-def test_buyutme_kalem_kalinligini_korur():
-    # Kalın duvar ölçeklenir, ince çizgi (kapı kanadı gibi) özgün kalınlıkta kalır.
-    ikili = 255 - _plan(22, 12, (1000, 800))
-    for i in range(6):
-        cv2.line(ikili, (150, 300 + 40 * i), (600, 300 + 40 * i), 255, 4)
-    assert kalem_kalinligi(ikili) is not None
-    once = _cizgi_kalinligi(ikili, 375, 340)
-    sonra = ikili_olcekle(ikili, 1.8)
-    assert sonra.shape == (1800, 1440)
-    assert abs(_cizgi_kalinligi(sonra, 675, 612) - once) <= 1
-    duz = np.where(cv2.resize(ikili, None, fx=1.8, fy=1.8) > 127, 255, 0).astype(np.uint8)
-    assert _cizgi_kalinligi(duz, 675, 612) >= once + 3  # düz büyütme kalınlaştırırdı
-    assert kalinlik_kestir(sonra) == pytest.approx(1.8 * kalinlik_kestir(ikili), rel=0.1)
-
-
-def test_kapilar_beklenen_boydaysa_olceklenmez():
+def test_kapi_duvarla_ayrisirsa_kapiya_guvenilir():
+    # Örnek ev gibi: duvar ince (ölçek 0.64), kapılar CVC-FP boyunda.
     o = Olcek(kalinlik=28.0, olcek=28 / REFERANS, carpan=1.6)
+    piksel = 2480 * 3508
     dogru_boy = [KAPI_REFERANS * x for x in (0.95, 1.0, 1.05, 1.1)]
-    assert kapiyla_dogrula(o, dogru_boy).carpan == 1.0
-    kucuk = [KAPI_REFERANS * 0.8] * 4  # plan gerçekten küçük çizilmiş
-    assert kapiyla_dogrula(o, kucuk).carpan == 1.6
-    assert kapiyla_dogrula(o, dogru_boy[:2]).carpan == 1.6  # az kapı: karar vermez
+    k = kapiyla_dogrula(o, dogru_boy, piksel)
+    assert k.carpan == 1.0 and k.kapiya_gore
+    # Kapılar da küçük: iki ölçek uyuşuyor, duvarın çarpanı kalır.
+    kucuk = [KAPI_REFERANS * 0.7] * 4
+    k = kapiyla_dogrula(o, kucuk, piksel)
+    assert k.carpan == 1.6 and not k.kapiya_gore
+    # Kapılar büyük, duvar ince: kapıya göre küçültülür.
+    buyuk = [KAPI_REFERANS * 1.4] * 4
+    k = kapiyla_dogrula(o, buyuk, piksel)
+    assert k.carpan == pytest.approx(HEDEF / 1.4) and k.kapiya_gore
+    # Az kapı: karar vermez.
+    assert kapiyla_dogrula(o, dogru_boy[:2], piksel).carpan == 1.6

@@ -1171,11 +1171,13 @@ ve ortancası iç ve dış duvar arasında atlıyor, q75 atlamıyor. Plan 0.5, 0
 ve 1.6 katına getirilince kestirim aynı oranda değişiyor: oran ortancası
 1.034, 1.017 ve 0.997, en kötü planda 1.088, 1.051 ve 0.917.
 
-**Katmanlı, ilk sürüm** (`olcek.normallestir`, kararlar K-014). Düz
-büyütme, kapı kontrolü yok. Son sürüm (kalem kalınlığı korunuyor, kapıyla
-doğrulama) yeniden ölçülüyor, bu tablo onunla değişecek. Kestirilen ölçek
+**Katmanlı** (`olcek.olcekli_coz`, kararlar K-014). Kestirilen ölçek
 0.97-1.15 arasındaysa dokunulmaz, değilse sayfa CVC-FP ölçeğinin 1.07 katına
-getirilir. Cevap aynı çarpanla taşınır.
+getirilir (düz yeniden boyutlandırma). Ölçekleme önerilirse akış önce özgün
+ölçekte çalışır, duvar ve kapı ölçeği 1.25 kattan fazla ayrışırsa kapıya
+güvenilir. Cevap aynı çarpanla taşınır. Tablo son sürümün. İlk sürüm (kapı
+kontrolü yok) 434 satırın 434'ünde birebir aynı sonucu verdi: kapı ölçeği
+hesaplanan 186 satırın hiçbirinde ayrışma 1.25'i geçmedi.
 
 | s | duvar IoU | kapı | pencere | oda | kenar | katman sonrası ölçek |
 |---|---|---|---|---|---|---|
@@ -1199,9 +1201,31 @@ getirilir. Cevap aynı çarpanla taşınır.
   küçültme kalem çizgisini de inceltiyor, gerçek çizimde kalem kalınlığı
   çizim ölçeğinden bağımsız. Gerçek planda ölçülmedi.
 - **Süre** (ortanca, bu makinede). Ölçek 1'de katmansız 6.5 s, katmanla
-  7.3 s (kestirim yaklaşık 1 s). Dokunulan ölçeklerde 8.7-10.6 s, sayfa
-  yaklaşık 1.07 kata getiriliyor.
+  8.3 s (kestirim yaklaşık 1 s). Ölçeklenen koşullarda akış iki kez
+  çalışıyor (önce özgün ölçekte, kapı için): 0.5 katta 8.7 s, 1.25 katta
+  19.7 s, 1.6 katta 24.1 s. Kapı kontrolü olmadan 9.0, 9.9 ve 10.6 s idi.
 - **Örnek ev planı** (`sentetik.ev_ciz`, duvar 28, kapı 90-105 piksel).
-  Kestirilen ölçek 0.65, sayfa 1.64 kat büyütülüyor: 8 kapı, 12 pencere, 8
-  oda (katmansız 8, 13, 8), 15.3 s. Duvar kapıya göre CVC-FP'den ince, katman
-  bunu küçük ölçek sanıyor. Kalınlığın ölçek göstergesi olması bir varsayım.
+  Duvar kalınlığından ölçek 0.65, kapılardan 0.98. Kapı kontrolü olmadan
+  sayfa 1.64 kat büyütülüyordu: taramada 8 kapı, 12 pencere, 8 oda
+  (katmansız 8, 13, 8), fotoğrafta 0 kapı, 13-16 pencere, 17-20 oda (üç
+  fotoğraf). Fotoğrafta düz büyütme 4 piksellik kalem çizgisini 8 piksele
+  çıkarıyor, ince duvar eşiğini (7) geçiyor, ince duvar parçası 1'den 57'ye.
+  Kapı kontrolüyle ölçeklenmiyor: üç fotoğrafta ve taramada 8, 13, 8.
+
+**Denenip bırakılan: kalem kalınlığını korumak.** Ölçeklemeden sonra 9
+pikselden ince mürekkep iskelete indirilip özgün kalınlıkta yeniden çizildi
+(kapı kontrolüyle birlikte). Örnek ev düzeldi, 62 planda ölçeklenen
+koşullar çöktü:
+
+| s | duvar IoU | kapı | pencere | oda | kenar |
+|---|---|---|---|---|---|
+| 0.5 | 0.832 | 0.455 | 0.847 | 0.144 | 0.008 |
+| 0.85 | 0.807 | 0.446 | 0.788 | 0.142 | 0.012 |
+| 0.95 | 0.827 | 0.519 | 0.814 | 0.245 | 0.043 |
+| 1.25 | 0.814 | 0.497 | 0.755 | 0.178 | 0.032 |
+| 1.6 | 0.870 | 0.850 | 0.755 | 0.745 | 0.391 |
+
+CVC-FP'nin ince bölme duvarları (7-13 piksel) 9 piksel sınırının altında
+kalıp 3 piksellik çizgiye dönüştü, odalar birleşti (IIa_AP3301, 0.85 kat:
+düz ölçeklemede 12 oda, kalem korumalı 2). Kalem ile ince duvarı tek bir
+piksel eşiği ayıramıyor.

@@ -11,8 +11,7 @@ kalan mürekkep alanı, mürekkebin alanla ağırlıklı kalınlık dağılımı
 Bu dağılımın üst çeyreği (q75) dış duvar sınıfına düşer. CVC-FP'de iki duvar
 kalınlığı var (iç 27, dış 43-45 piksel), ortanca ikisinin arasında
 kararsız kalıyor. Kalem çizgisi ve yazı sayılmaz (``KALEM`` pikselden ince
-yapılar). Basılı çizginin kalınlığı çizim ölçeğinden bağımsız: 300 dpi'da
-0.5 mm 6 piksel.
+yapılar).
 
 Akış küçültmeye çok duyarlı, büyütmeye daha az (olcumler §20): oda F1 0.95
 katta 0.586, 1.0-1.15 katta 0.78 civarı, 1.25 katta 0.708. Kapı yarıçapı
@@ -24,19 +23,24 @@ eşiği 75, CVC-FP'de kapıların %5'lik dilimi 89 piksel. Bu yüzden:
   görüntüye dokunulmaz.
 - Büyütme piksel sayısıyla sınırlı (bellek ve süre).
 
-Kalem kalınlığı korunur. Görüntüyü düz büyütmek ince çizgileri de
-kalınlaştırır. Fotoğrafta 4 piksellik kapı kanadı 1.63 katta 8 piksel olup
-ince duvar eşiğini (7) geçti, kapılar duvar sayıldı (olcumler §20). Bu
-yüzden ölçeklemeden sonra kalın yapılar (duvar) olduğu gibi kalır, ince
-mürekkep iskelete indirilip özgün piksel kalınlığında yeniden çizilir.
+Duvar kalınlığı ölçeği her planda göstermez. Kodla çizilen örnek evde duvar
+ince, kapılar CVC-FP boyunda: duvar 0.65 diyor, plan aslında doğru ölçekte.
+Bu yüzden ölçekleme önerilirse akış önce özgün ölçekte çalışır ve kapılara
+bakılır (``kapiyla_dogrula``). Kapı genişliği gerçekte her planda 80-90 cm
+civarı.
+
+Denenip bırakılan: büyütmede kalem çizgilerini özgün kalınlıkta yeniden
+çizmek (iskelet ve genişletme). CVC-FP'nin ince bölme duvarları (7-13
+piksel) kalem eşiğinin altına düşüp çizgiye dönüştü, ölçeklenen planlarda oda
+F1 0.75'ten 0.15'e indi (olcumler §20).
 """
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
-from skimage.morphology import skeletonize
 
 from floorplan_parser.onisleme import delik_doldur, ikile
 
@@ -52,6 +56,10 @@ EN_AZ_ALAN = 0.001  # kalın mürekkep görüntü alanının bundan azıysa kest
 # başına ortanca bunun 0.99-1.15 katı (olcumler §20).
 KAPI_REFERANS = 91.1
 EN_AZ_KAPI = 3
+# Duvar ve kapı ölçeği bundan fazla ayrışırsa kapıya güvenilir. Sentetik
+# ölçeklenmiş planlarda ayrışma hiç bu kadar olmadı (186 satır), örnek evde
+# 1.5 kat.
+AYRISMA = 1.25
 
 _BOYUTLAR = np.unique(np.round(KALEM * 1.04 ** np.arange(80)).astype(int))
 _BOYUTLAR = _BOYUTLAR[_BOYUTLAR <= 200]
@@ -63,6 +71,7 @@ class Olcek:
     olcek: float | None  # kalınlık / REFERANS: planın CVC-FP'ye göre ölçeği
     carpan: float  # uygulanan çarpan, 1.0: dokunulmadı
     kapi: float | None = None  # özgün ölçekte bulunan kapılardan ölçek (bakıldıysa)
+    kapiya_gore: bool = False  # duvar ve kapı ayrıştı, çarpan kapıdan
 
     @property
     def matris(self) -> np.ndarray:
@@ -91,61 +100,28 @@ def kalinlik_kestir(ikili: np.ndarray) -> float | None:
     return None  # en büyük açmadan sonra bile çok alan kalıyor: duvar değil, dolu blok
 
 
+def _carpan(olcek: float, piksel: int) -> float:
+    """Kestirilen ölçekten uygulanacak çarpan (ölü bölge ve sınırlar)."""
+    if ALT <= olcek <= UST:
+        return 1.0
+    f = float(np.clip(HEDEF / olcek, EN_AZ, EN_COK))
+    return min(f, float(np.sqrt(EN_COK_PIKSEL / piksel)))
+
+
 def olcek_belirle(gri: np.ndarray) -> Olcek:
-    """Gri sayfanın ölçek çarpanı (ölü bölge ve sınırlar uygulanmış)."""
+    """Gri sayfanın duvar kalınlığından ölçek çarpanı."""
     t = kalinlik_kestir(delik_doldur(ikile(gri), 4))
     if t is None:
         return Olcek(None, None, 1.0)
     s = t / REFERANS
-    if ALT <= s <= UST:
-        return Olcek(t, s, 1.0)
-    f = float(np.clip(HEDEF / s, EN_AZ, EN_COK))
-    f = min(f, float(np.sqrt(EN_COK_PIKSEL / gri.size)))
-    return Olcek(t, s, f)
-
-
-def _kalin_ince(ikili: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
-    """(``k`` açmasından sağ çıkan kalın mürekkep, kalanı ince mürekkep)."""
-    kalin = cv2.morphologyEx(ikili, cv2.MORPH_OPEN, np.ones((k, k), np.uint8))
-    return kalin, cv2.bitwise_and(ikili, cv2.bitwise_not(kalin))
-
-
-def kalem_kalinligi(ikili: np.ndarray) -> float | None:
-    """İnce mürekkebin (``KALEM``'den ince) ortalama kalınlığı, piksel: alan
-    bölü iskelet uzunluğu. İnce mürekkep yoksa None."""
-    _, ince = _kalin_ince(ikili, KALEM)
-    uzunluk = int(skeletonize(ince > 0).sum())
-    if uzunluk < 500:
-        return None
-    return cv2.countNonZero(ince) / uzunluk
-
-
-def ikili_olcekle(ikili: np.ndarray, carpan: float) -> np.ndarray:
-    """Mürekkebi (255) ``carpan`` ile yeniden boyutlandırır, ince çizgilerin
-    piksel kalınlığını korur: kalın kısım ölçeklenir, ince kısım iskelete
-    indirilip özgün kalınlıkta yeniden çizilir. Kalın kısmın 2 piksel
-    yakınındaki mürekkep olduğu gibi kalır (ince çizginin duvara değen ucu)."""
-    yontem = cv2.INTER_AREA if carpan < 1 else cv2.INTER_LINEAR
-    yeni = cv2.resize(ikili, None, fx=carpan, fy=carpan, interpolation=yontem)
-    yeni = np.where(yeni > 127, 255, 0).astype(np.uint8)
-    kalem = kalem_kalinligi(ikili)
-    if kalem is None:
-        return yeni
-    k = 2 * round(KALEM * carpan / 2) + 1
-    kalin, ince = _kalin_ince(yeni, k)
-    iskelet = skeletonize(ince > 0).astype(np.uint8) * 255
-    n = max(1, round(kalem))
-    yeniden = cv2.dilate(iskelet, np.ones((n, n), np.uint8))
-    uc = cv2.bitwise_and(yeni, cv2.dilate(kalin, np.ones((5, 5), np.uint8)))
-    return cv2.max(cv2.max(kalin, yeniden), uc)
+    return Olcek(t, s, _carpan(s, gri.size))
 
 
 def olcekle(gri: np.ndarray, carpan: float) -> np.ndarray:
-    """Gri sayfa → ölçeklenmiş sayfa. ``carpan`` 1 ise olduğu gibi, değilse
-    ikili (mürekkep 0, kâğıt 255, ``ikili_olcekle``)."""
     if carpan == 1.0:
         return gri
-    return 255 - ikili_olcekle(delik_doldur(ikile(gri), 4), carpan)
+    yontem = cv2.INTER_AREA if carpan < 1 else cv2.INTER_LINEAR
+    return cv2.resize(gri, None, fx=carpan, fy=carpan, interpolation=yontem)
 
 
 def normallestir(gri: np.ndarray) -> tuple[np.ndarray, Olcek]:
@@ -156,30 +132,31 @@ def normallestir(gri: np.ndarray) -> tuple[np.ndarray, Olcek]:
     return olcekle(gri, o.carpan), o
 
 
-def kapiyla_dogrula(o: Olcek, yaricaplar: list[float]) -> Olcek:
+def kapiyla_dogrula(o: Olcek, yaricaplar: list[float], piksel: int) -> Olcek:
     """Duvar kalınlığı ölçeklemeyi önerdiyse özgün ölçekte bulunan kapılara
-    bakılır. Kapı genişliği gerçekte her planda 80-90 cm civarı. En az
-    ``EN_AZ_KAPI`` kapının yarıçap ortancası CVC-FP'deki gibiyse (ölçek
-    ``ALT``-``UST`` arası) sayfaya dokunulmaz: duvar kapıya göre ince ya da
-    kalın çizilmiş, plan ölçeği doğru. Kapı yoksa ya da uymuyorsa duvar
-    kalınlığının çarpanı kalır."""
-    if o.carpan == 1.0:
+    bakılır. En az ``EN_AZ_KAPI`` kapının yarıçap ortancası ölçeği verir.
+    Duvar ve kapı ölçeği ``AYRISMA`` katından fazla ayrışırsa kapıya
+    güvenilir (kapı CVC-FP boyundaysa sayfaya dokunulmaz). Kapı yoksa ya da
+    iki ölçek uyuşuyorsa duvarın çarpanı kalır."""
+    if o.carpan == 1.0 or o.olcek is None:
         return o
-    k = float(np.median(yaricaplar)) / KAPI_REFERANS if len(yaricaplar) >= EN_AZ_KAPI else None
-    if k is not None and ALT <= k <= UST:
-        return replace(o, carpan=1.0, kapi=k)
-    return replace(o, kapi=k)
+    if len(yaricaplar) < EN_AZ_KAPI:
+        return o
+    k = float(np.median(yaricaplar)) / KAPI_REFERANS
+    if abs(math.log(k / o.olcek)) <= math.log(AYRISMA):
+        return replace(o, kapi=k)
+    return replace(o, kapi=k, carpan=_carpan(k, piksel), kapiya_gore=True)
 
 
 def olcekli_coz(gri: np.ndarray, coz: Callable) -> tuple[object, np.ndarray, Olcek]:
     """Taranmış sayfa için: (sonuç, akışın çalıştığı sayfa, ölçek). ``coz``
     gri sayfadan ``PlanSonucu`` döner (``akis.plani_coz``). Ölçekleme
-    gerekirse akış iki kez çalışır (özgün ölçekte kapı bakmak için)."""
+    önerilirse akış önce özgün ölçekte çalışır (kapılara bakmak için)."""
     o = olcek_belirle(gri)
     if o.carpan == 1.0:
         return coz(gri), gri, o
     s = coz(gri)
-    o = kapiyla_dogrula(o, [k.yaricap for k in s.kapilar])
+    o = kapiyla_dogrula(o, [k.yaricap for k in s.kapilar], gri.size)
     if o.carpan == 1.0:
         return s, gri, o
     yeni = olcekle(gri, o.carpan)

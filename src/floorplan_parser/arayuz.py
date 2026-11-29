@@ -166,6 +166,11 @@ def ozet(r: Sonuc) -> str:
     if o is not None:
         if o.kalinlik is None:
             metin += " Scale: no thick walls found, page not rescaled."
+        elif o.carpan != 1.0 and o.kapiya_gore:
+            metin += (
+                f" Scale: walls {o.kalinlik:.0f} px and door sizes disagree, page rescaled "
+                f"×{o.carpan:.2f} from the doors."
+            )
         elif o.carpan != 1.0:
             metin += f" Scale: walls {o.kalinlik:.0f} px, page rescaled ×{o.carpan:.2f}."
         elif o.kapi is not None:
