@@ -370,6 +370,17 @@ aydınlık bir köşesi kâğıda karıştı, bir fotoğrafta 408 px hata).
 - Ölçek kestirimi (başka kâğıt boyutu, başka çizim ölçeği).
 - Arayüz.
 
+**Ek (2026-11-29, [olcumler §21](olcumler.md)):** elle işaretlenen dört
+köşe neredeyse dikdörtgense (açılar 90 ± 3 derece) bu perspektif değil bir
+bölge seçimi sayılıyor (`foto.dikdortgen_mi`). Sayfa o zaman A4'e
+gerilmiyor, seçilen bölgenin oranı korunuyor, uzun kenar yine 3508 piksel
+(`duzelt(..., oranini_koru=True)`). Dijital bir plan görüntüsünde plana göre
+seçilen bölge A4'e gerilince kapı yayları elipse dönüyordu. Yalnız elle
+seçilen köşede, otomatik bulunan kâğıt her zaman A4'e gerilir. Gerçek
+fotoğrafta kâğıt tam yukarıdan çekilmişse elle köşe de dikdörtgen olur,
+o zaman A4 oranı yerine fotoğraftaki oran kullanılır. Bu durumda kâğıt
+zaten fotoğrafta düz duruyor.
+
 ## K-011: Duvar stili: dolu varsayılıyor, taralı ve çift çizgi için yol açık, açık (2026-11-25)
 
 Hocanın masaya koyacağı planın stili bilinmiyor. Şimdilik dolu (içi siyah)
@@ -429,6 +440,11 @@ dosyasında torch, onnxruntime, transformers yok).
 **Denendi:** çalışan sunucuya Gradio istemcisiyle gerçek istek. EXIF'le yan
 kaydedilmiş sentetik fotoğraf yüklendi, kâğıt otomatik bulundu, 8.7 s'de 11
 kapı, 12 pencere, 13 oda. Telefonla denenmedi.
+
+**Ek (2026-11-29):** köşe ekranının mesajı dijital plan görüntüsü (ekran
+görüntüsü, PDF'den alınmış plan) için "Input is a scan" seçeneğini
+öneriyor. Eşyalı internet planında kâğıt bulunamıyor. Tarama kipi elle köşe
+seçmekten iyi sonuç veriyor ve 4 kat hızlı ([olcumler §21](olcumler.md)).
 
 ## K-013: Canlı demo: Hugging Face Spaces, geçerli (2026-11-26)
 
@@ -556,3 +572,37 @@ kapıyla doğrulama zaten kurtarıyor.
 Kalan risk: kapıları da duvarlarıyla birlikte küçük çizilmiş gerçek bir
 planda büyütme kalem çizgilerini kalınlaştırır. Bu, gerçek planla
 ölçülmedi.
+
+**Ek 2 (2026-11-29, eşyalı internet planı, [olcumler §21](olcumler.md)).**
+Ömer Can internetten bulduğu eşyalı bir planı canlı demoya yükledi. Sonuç 1
+kapı, 22 pencere, 43 oda, doğrusu 6 kapı, 9 pencere, 5 oda. Sorun eşya
+değil ölçek. Bu planda kapıya göre duvar CVC-FP'dekinin 2.2 katı ince (duvar
+18, kapı yarıçapı 81 piksel). Demo görüntüyü A4'e açınca duvar CVC-FP
+kalınlığına geliyor ve duvar kalınlığı "ölçek doğru" diyor. Kapılar ise 200
+piksel civarına çıkıp kapı aramanın sınırına düşüyor. Örnek evin tersi.
+
+Değişen:
+
+- Kapıya her planda bakılıyor. Eskiden yalnız duvar ölçeklemeyi önerince
+  bakılıyordu. Duvar ölü bölgedeyken de kapı ölçeği 1.25 kattan fazla
+  ayrışırsa çarpan kapıdan.
+- Kapı yoklaması. Özgün ölçekte 3'ten az kapı bulunursa akış yarım boyutta
+  bir kez daha çalışıyor, kapı ölçeği oradan. Yarım boyutta CVC-FP boyunun
+  2.2 ile 4.4 katı arasındaki kapılar arama sınırına giriyor.
+- Duvar kalınlığı kestirilemezse ve en az 3 kapı varsa çarpan kapıdan.
+  Eskiden sayfaya dokunulmuyordu. Taralı ve çift çizgili planda ölçülmedi.
+
+Ölçülen: 62 planda 7 ölçek, 434 satırın hepsinde bütün ölçüler ve çarpan
+önceki sürümle birebir aynı. Eşyalı planda katmanlı sonuç kapıda her
+girdide katmansızdan iyi ya da ona eşit, yanlış kapı yok. 9 pencerenin
+hepsi her girdide bulunuyor, fazla pencere bir fotoğrafta 3'ten 5'e
+çıkıyor.
+
+Bedeli: özgün ölçekte 3'ten az kapı bulunan planda akış bir kez daha
+çalışıyor (yarım boyutta, piksel sayısının dörtte biri). Eşyalı planda elle
+köşeyle 31 s, katmansız 22 s (bu makinede).
+
+Kalan: çift kanatlı kapı. CVC-FP'de boşluktaki iki çeyrek yay çift kanatlı
+pencere (K-008, pencere ikinci tur), bu planda kapı. Çizimden ayırt
+edilemiyor, planın geleneğine bağlı. Hocanın planında hangisi olduğu
+bilinmiyor.

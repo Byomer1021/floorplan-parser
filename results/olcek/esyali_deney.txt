@@ -1,0 +1,42 @@
+tarama kipi, katmansız                       kapı 5/6 +1 | pencere 8/9 +1 | oda  5 |   3.5 s
+                                             eksik kapı ['çift kanat'], eksik pencere ['yatak 1 üst']
+                                             fazla kapı [(1218, 133)], fazla pencere [(376, 820)]
+tarama kipi, katmanlı                        kapı 5/6 +0 | pencere 9/9 +1 | oda  5 |   7.9 s | çarpan 1.18
+                                             eksik kapı ['çift kanat'], eksik pencere []
+                                             fazla kapı [], fazla pencere [(376, 820)]
+elle köşe, plan çerçevesi, katmansız         kapı 0/6 +1 | pencere 7/9 +18 | oda 37 |  22.1 s
+                                             eksik kapı ['banyo', 'giriş', 'küçük oda', 'yatak 1', 'yatak 2', 'çift kanat'], eksik pencere ['mutfak üst', 'sağ']
+                                             fazla kapı [(1425, 269)], fazla pencere [(1395, 132), (1082, 95), (1102, 95), (1075, 95), (1095, 95), (1060, 95), (1045, 95), (1037, 95), (1431, 98), (84, 295), (1041, 111), (1053, 100), (1363, 95), (1064, 101), (211, 96), (106, 247), (837, 728), (1237, 77)]
+elle köşe, plan çerçevesi, katmanlı          kapı 4/6 +0 | pencere 9/9 +2 | oda  6 |  31.1 s | çarpan 0.49
+                                             eksik kapı ['giriş', 'çift kanat'], eksik pencere []
+                                             fazla kapı [], fazla pencere [(1425, 136), (376, 820)]
+elle köşe, geniş çerçeve, katmansız          kapı 0/6 +1 | pencere 8/9 +14 | oda 41 |  19.9 s
+                                             eksik kapı ['banyo', 'giriş', 'küçük oda', 'yatak 1', 'yatak 2', 'çift kanat'], eksik pencere ['mutfak üst']
+                                             fazla kapı [(1066, 105)], fazla pencere [(1397, 134), (90, 278), (1054, 97), (1431, 98), (90, 250), (772, 320), (591, 334), (1044, 105), (1183, 78), (837, 728), (1237, 77), (1244, 82), (1439, 684), (306, 201)]
+elle köşe, geniş çerçeve, katmanlı           kapı 5/6 +0 | pencere 9/9 +3 | oda  7 |  28.4 s | çarpan 0.50
+                                             eksik kapı ['çift kanat'], eksik pencere []
+                                             fazla kapı [], fazla pencere [(1386, 470), (1052, 101), (376, 820)]
+plan x2.7, tarama, katmansız                 kapı 0/6 +1 | pencere 7/9 +3 | oda  6 |   6.6 s
+                                             eksik kapı ['banyo', 'giriş', 'küçük oda', 'yatak 1', 'yatak 2', 'çift kanat'], eksik pencere ['mutfak üst', 'sağ']
+                                             fazla kapı [(1395, 130)], fazla pencere [(1363, 101), (1418, 163), (376, 820)]
+plan x2.7, tarama, katmanlı                  kapı 5/6 +0 | pencere 9/9 +2 | oda  5 |  14.0 s | çarpan 0.44
+                                             eksik kapı ['çift kanat'], eksik pencere []
+                                             fazla kapı [], fazla pencere [(71, 244), (376, 820)]
+A4'e sığdırılmış foto 1, katmansız           kapı 5/6 +1 | pencere 8/9 +9 | oda  5 |   8.7 s
+                                             eksik kapı ['çift kanat'], eksik pencere ['mutfak üst']
+                                             fazla kapı [(1414, 472)], fazla pencere [(1429, 493), (1390, 127), (1065, 106), (1390, 102), (1043, 103), (166, 861), (614, 727), (1245, 77), (377, 821)]
+A4'e sığdırılmış foto 1, katmanlı            kapı 5/6 +0 | pencere 9/9 +2 | oda  7 |  12.9 s | çarpan 0.59
+                                             eksik kapı ['çift kanat'], eksik pencere []
+                                             fazla kapı [], fazla pencere [(376, 821), (1043, 103)]
+A4'e sığdırılmış foto 2, katmansız           kapı 5/6 +0 | pencere 7/9 +3 | oda  7 |   8.2 s
+                                             eksik kapı ['çift kanat'], eksik pencere ['mutfak üst', 'sağ']
+                                             fazla kapı [], fazla pencere [(1406, 136), (1043, 103), (377, 821)]
+A4'e sığdırılmış foto 2, katmanlı            kapı 5/6 +0 | pencere 9/9 +5 | oda  5 |  12.6 s | çarpan 0.59
+                                             eksik kapı ['çift kanat'], eksik pencere []
+                                             fazla kapı [], fazla pencere [(1414, 468), (1401, 132), (1064, 105), (376, 821), (1043, 102)]
+A4'e sığdırılmış foto 3, katmansız           kapı 5/6 +0 | pencere 7/9 +4 | oda  6 |   8.0 s
+                                             eksik kapı ['çift kanat'], eksik pencere ['banyo üst', 'mutfak üst']
+                                             fazla kapı [], fazla pencere [(1405, 134), (212, 100), (1043, 103), (377, 821)]
+A4'e sığdırılmış foto 3, katmanlı            kapı 5/6 +0 | pencere 9/9 +3 | oda  6 |  12.4 s | çarpan 0.59
+                                             eksik kapı ['çift kanat'], eksik pencere []
+                                             fazla kapı [], fazla pencere [(1401, 132), (376, 821), (1043, 103)]

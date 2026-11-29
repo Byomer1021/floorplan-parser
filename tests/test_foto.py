@@ -66,3 +66,19 @@ def test_foto_ikile_ince_soluk_cizgiyi_tutar():
     assert (otsu[200] > 0).sum() == 0  # Otsu ince çizgiyi kaybeder
     assert (duz[200, 20:280] == 0).all()  # kâğıda göre eşik tutar
     assert (siki[100:130, 20:280] > 0).all() and (siki[200] == 0).all()
+
+
+def test_elle_dikdortgen_secimde_oran_korunur():
+    from floorplan_parser.foto import dikdortgen_mi, duzelt
+
+    g = np.full((900, 1600), 255, np.uint8)
+    secim = np.array([[100, 100], [1500, 100], [1500, 900 - 100], [100, 900 - 100]], float)
+    assert dikdortgen_mi(secim)
+    sayfa, _ = duzelt(g, secim, oranini_koru=True)
+    assert sayfa.shape[1] == 3508 and sayfa.shape[0] == round(3508 * 700 / 1400)
+    sayfa, _ = duzelt(g, secim)  # varsayılan: A4
+    assert sayfa.shape == (2480, 3508)
+    egik = secim + np.array([[60, 0], [-60, 0], [0, 0], [0, 0]])  # perspektif
+    assert not dikdortgen_mi(egik)
+    sayfa, _ = duzelt(g, egik, oranini_koru=True)
+    assert sayfa.shape == (2480, 3508)

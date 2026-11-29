@@ -27,6 +27,9 @@ from floorplan_parser.olcek import Olcek, olcekli_coz
 ONIZLEME = 1600  # köşe ekranının uzun kenarı (piksel)
 SONUC_BOYU = 2000  # sonuç görüntülerinin uzun kenarı
 OTOMATIK, ELLE, TARAMA = "auto", "manual", "scan"
+# Dijital plan görüntüsünde kâğıt bulunamıyor. Tarama kipi elle köşe
+# seçmekten daha iyi sonuç veriyor ve 4 kat hızlı (olcumler §21).
+DIJITAL_IPUCU = " A digital plan image or a scan, not a photo? Tick 'Input is a scan' instead."
 
 
 @dataclass
@@ -104,7 +107,7 @@ def coz(
         kose, kaynak = kagit_bul(gri), OTOMATIK
         if kose is None:
             raise ValueError("paper not found: click its four corners on the photo")
-    s, sayfa, _, o = fotograftan_coz(gri, kose, olcek=olcek)
+    s, sayfa, _, o = fotograftan_coz(gri, kose, olcek=olcek, oranini_koru=kaynak == ELLE)
     return Sonuc(sayfa, s, kose, kaynak, time.perf_counter() - t0, o)
 
 
@@ -242,7 +245,7 @@ def uygulama():
             if kose is not None
             else "Paper not found. Click its four corners on the image, then Parse."
         )
-        return g, [], k, mesaj
+        return g, [], k, mesaj + DIJITAL_IPUCU
 
     def yuklendi(yol, tarama):
         foto = foto_oku(yol) if yol else None

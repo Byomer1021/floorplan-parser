@@ -136,10 +136,15 @@ ve JSON gelir. Kamerasız denemek için "Sample photo". Gradio, ayrı
 bağımlılık grubunda ([K-012](docs/kararlar.md)).
 
 "Normalize drawing scale" (varsayılan açık) planı akışın ayarlandığı
-ölçeğe getirir. Ölçek duvar kalınlığından kestirilir. Akış ölçeğe çok
-duyarlı: plan yüzde 15 küçülünce oda F1 0.783'ten 0.203'e iniyor, katmanla
-0.746. 0.5-1.6 kat aralığında oda F1 0.73-0.78
-([K-014](docs/kararlar.md), [olcumler §20](docs/olcumler.md)).
+ölçeğe getirir. Ölçek duvar kalınlığından kestirilir ve kapı boyuyla
+sınanır. Akış ölçeğe çok duyarlı: plan yüzde 15 küçülünce oda F1 0.783'ten
+0.203'e iniyor, katmanla 0.746. 0.5-1.6 kat aralığında oda F1 0.73-0.78
+([K-014](docs/kararlar.md), [olcumler §20](docs/olcumler.md)). İnternetten
+bulunan eşyalı bir planda (6 kapı, 9 pencere) katmansız girdiye göre 0-5
+kapı ve 7-8 pencere doğru bulunuyor. Katmanla 4-5 kapı ve 9 pencerenin
+hepsi, yanlış kapı yok ([olcumler §21](docs/olcumler.md)).
+
+Dijital plan görüntüsü (fotoğraf değil) için "Input is a scan" seçilmeli.
 
 ## Kısıt: öğrenilmiş model yok
 

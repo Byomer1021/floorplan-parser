@@ -1229,3 +1229,108 @@ CVC-FP'nin ince bölme duvarları (7-13 piksel) 9 piksel sınırının altında
 kalıp 3 piksellik çizgiye dönüştü, odalar birleşti (IIa_AP3301, 0.85 kat:
 düz ölçeklemede 12 oda, kalem korumalı 2). Kalem ile ince duvarı tek bir
 piksel eşiği ayıramıyor.
+
+**Kapıya her planda bakmak ve kapı yoklaması (§21'den sonra).** Aynı koşu
+yeni kodla tekrarlandı. 434 satırın hepsinde bütün ölçüler ve çarpan
+önceki sürümle birebir aynı. Değişen tek sütun kapı ölçeği. Kapıya artık
+her planda bakıldığı için ölçek 1'de 62 planın 61'inde dolu, 0.99 ile 1.14
+arası. Ayrışma sınırına (1.25) yaklaşan yok. Kalan planda (Ic_MT0601)
+yarım boyutta da 3 kapı bulunmuyor. Koşunun süreleri yüzde 25-40 uzun
+çıktı. Aynı kod yolundaki 8 satır tek işlemle yeniden ölçülünce eski
+değerlerden iki yönde de en çok yüzde 16 farklı. Uzama koşu sırasındaki
+makine yükünden.
+
+## §21 Eşyalı internet planı: ölçek ve kapı yoklaması (2026-11-29)
+
+Ömer Can internetten bulduğu eşyalı bir planı canlı demoya yükledi. Dijital
+çizim, fotoğraf değil: 2556 × 1174 piksel, plan tuvalin sol yarısında,
+dolu siyah duvar, yatak, kanepe, yemek masası, mutfak, küvet, piyano, raf.
+Görüntü depoya girmez (`data/raw/gercek/`). Demoda kâğıt bulunamadı, köşeler
+elle plana göre işaretlendi, ölçek seçeneği açıktı. Sonuç 1 kapı, 22
+pencere, 43 oda, 41.7 s. Eşyaların içleri oda sayılıyor, kapılar kaçıyordu.
+
+`scripts/esyali_deney.py`, çıktı `results/olcek/esyali_deney.txt`.
+
+**Doğru cevap** elle, öğe öğe: 6 kapı (5 tek kanatlı, alt duvarda 1 çift
+kanatlı), 9 pencere (üst duvarda 3, solda 1, sağda 1, altta 4), 5 oda.
+Bulunan her kapı ve pencerenin kutu merkezi özgün görüntüye taşındı, en
+yakın doğru öğeyle 50 piksel içinde eşleştirildi (kapı yarıçapı 81 piksel).
+Oda yalnız sayıyla karşılaştırıldı.
+
+**Sayı yanıltıyor.** Plan kendi ölçeğinde, katmansız: 6 kapı, 9 pencere, 5
+oda, yani sayılar doğru cevapla aynı. Öğe öğe bakınca iki hata birbirini
+götürüyor. Piyanonun kapağı kapı sayılıyor, çift kanatlı kapı pencere
+sayılıyor, yatak odasının üst penceresi kaçıyor. Bu yüzden aşağıdaki tablo
+eşleştirmeyle.
+
+**Teşhis: eşya değil ölçek.** Plan kendi ölçeğinde verilince eşyalara
+rağmen 5 oda bulunuyor. Bu planda duvar 18, kapı yarıçapı 81 piksel.
+CVC-FP'de 43.8 ve 91.1, yani kapıya göre duvar 2.2 kat ince. Demo plan
+bölgesini A4'e açıyor (yaklaşık 2.4 kat). Duvar o zaman CVC-FP kalınlığına
+geliyor ve duvar kalınlığı "ölçek doğru" diyor (oranı korunan sayfada
+0.97, demodaki A4'e gerilmiş sayfada 50 piksel, 1.14). Kapı yarıçapı ise
+200 piksel civarına çıkıyor, kapı aramanın sınırı bu. Eşyaların içi de oda
+sayılıyor. Büyütme eşya çizgilerini de kalınlaştırıyor. Kalınlaşan kalem
+çizgisinin ince duvar sayıldığı §20'deki örnek evde görülmüştü, bu planda
+ayrıca ölçülmedi.
+
+**Değişiklikler** (kararlar K-014 ek 2, K-010 ek, K-012 ek):
+
+1. Ölçek katmanında kapıya her planda bakılıyor (`olcek.olcek_karari`).
+2. Özgün ölçekte 3'ten az kapı bulunursa akış yarım boyutta bir kez daha
+   çalışıyor, kapı ölçeği oradan.
+3. Elle seçilen dörtgen dikdörtgense sayfa A4'e gerilmiyor, seçilen
+   bölgenin oranı korunuyor (`foto.duzelt(..., oranini_koru=True)`).
+4. Köşe ekranı dijital plan için "Input is a scan" seçeneğini öneriyor.
+
+**Sonuç** (son kod, bu makinede, tek işlem). Kapı ve pencerede bulunan
+doğru öğe / doğru cevap, artı fazla.
+
+| Girdi | Katman | Kapı | Pencere | Oda (5) | Süre |
+|---|---|---|---|---|---|
+| Tarama kipi, bütün görüntü | yok | 5/6 +1 | 8/9 +1 | 5 | 3.5 s |
+| | var, ×1.18 | 5/6 +0 | 9/9 +1 | 5 | 7.9 s |
+| Elle köşe, plan çerçevesi | yok | 0/6 +1 | 7/9 +18 | 37 | 22.1 s |
+| | var, ×0.49 | 4/6 +0 | 9/9 +2 | 6 | 31.1 s |
+| Elle köşe, geniş çerçeve | yok | 0/6 +1 | 8/9 +14 | 41 | 19.9 s |
+| | var, ×0.50 | 5/6 +0 | 9/9 +3 | 7 | 28.4 s |
+| Plan ×2.7, tarama | yok | 0/6 +1 | 7/9 +3 | 6 | 6.6 s |
+| | var, ×0.44 | 5/6 +0 | 9/9 +2 | 5 | 14.0 s |
+| A4'e sığdırılmış, sentetik fotoğraf 1 | yok | 5/6 +1 | 8/9 +9 | 5 | 8.7 s |
+| | var, ×0.59 | 5/6 +0 | 9/9 +2 | 7 | 12.9 s |
+| Fotoğraf 2 | yok | 5/6 +0 | 7/9 +3 | 7 | 8.2 s |
+| | var, ×0.59 | 5/6 +0 | 9/9 +5 | 5 | 12.6 s |
+| Fotoğraf 3 | yok | 5/6 +0 | 7/9 +4 | 6 | 8.0 s |
+| | var, ×0.59 | 5/6 +0 | 9/9 +3 | 6 | 12.4 s |
+
+- **Kapıda katman her girdide iyi ya da eşit**, yanlış kapı yok.
+  **Pencerede** 9'un hepsi her girdide bulunuyor. Fazla pencere 2 numaralı
+  fotoğrafta artıyor (3'ten 5'e), ötekilerde azalıyor ya da aynı kalıyor.
+  **Odada karışık:** sentetik fotoğraflarda katmanlı 7, 5, 6 oda,
+  katmansız 5, 7, 6.
+- **Kapı yoklaması** elle köşede ve ×2.7 taramada çalıştı. Kapı ölçeği
+  2.16 ve 2.41 çıktı. Tarama kipinde duvar ölçeği 0.41, kapı 0.91, ayrıştı
+  ve sayfa kapıya göre 1.18 kat büyütüldü. Sentetik fotoğrafta duvar 0.82,
+  kapı 1.8, sayfa 0.59 kat.
+- **Çift kanatlı kapı hiçbir girdide kapı değil.** Akış CVC-FP'nin
+  geleneğine göre çalışıyor: orada boşluktaki iki çeyrek yay çift kanatlı
+  pencere (§13). Bu planda aynı çizim kapı. Çizimden ayırt edilemiyor.
+  Fazla pencerelerin biri her girdide bu.
+- **Fazla pencerelerin kalanı eşya:** duvara dayalı raf, iki yatak
+  odasındaki masalar, klozet (konumlar görüntüyle karşılaştırıldı).
+- **Elle köşede giriş kapısı.** Plan çerçevesinden seçilince giriş
+  kapısının yayı dışarıda kalıyor (yay çerçevenin üstüne taşıyor). Yayı da
+  içine alan geniş çerçevede bulunuyor.
+- **Süre.** Elle köşede akış üç kez çalışıyor: A4 boyutunda özgün sayfa,
+  yoklama, ölçeklenmiş sayfa. Bu makinede 31 s, katmansızın 1.4 katı.
+  Space'te ölçülmedi (eski sürüm orada aynı girdide 41.7 s). Tarama kipinde
+  7.9 s.
+- **Elle köşe ile tarama kipi.** Dijital görüntüde tarama kipi aynı ya da
+  daha iyi sonuç veriyor ve 4 kat hızlı. Arayüz bu yüzden tarama kipini
+  öneriyor.
+
+**Sınırlar:** tek plan, dijital çizim. Fotoğraflar sentetik
+(`foto_benzetim`), gerçek baskı ve fotoğrafla denenmedi. Doğru cevap tek
+kişinin elle sayımı, oda sınırları eşleştirilmedi. Yeni eşik yalnız
+yoklama katı (0.5), öteki eşikler §20'deki gibi. Yine de düzeltme tek
+görüntüyle doğrulandı.

@@ -25,9 +25,11 @@ eşiği 75, CVC-FP'de kapıların %5'lik dilimi 89 piksel. Bu yüzden:
 
 Duvar kalınlığı ölçeği her planda göstermez. Kodla çizilen örnek evde duvar
 ince, kapılar CVC-FP boyunda: duvar 0.65 diyor, plan aslında doğru ölçekte.
-Bu yüzden ölçekleme önerilirse akış önce özgün ölçekte çalışır ve kapılara
-bakılır (``kapiyla_dogrula``). Kapı genişliği gerçekte her planda 80-90 cm
-civarı.
+İnternetten bulunan eşyalı bir planda tersi: kapıya göre duvar CVC-FP'dekinin
+2.2 katı ince. Plan A4'e açılınca duvar CVC-FP kalınlığına geliyor, kapılar
+2.2 kat büyük kalıyor (olcumler §21). Bu yüzden akış önce özgün ölçekte
+çalışır ve kapılara her planda bakılır (``olcek_karari``). Kapı genişliği
+gerçekte her planda 80-90 cm civarı.
 
 Denenip bırakılan: büyütmede kalem çizgilerini özgün kalınlıkta yeniden
 çizmek (iskelet ve genişletme). CVC-FP'nin ince bölme duvarları (7-13
@@ -60,6 +62,9 @@ EN_AZ_KAPI = 3
 # ölçeklenmiş planlarda ayrışma hiç bu kadar olmadı (186 satır), örnek evde
 # 1.5 kat.
 AYRISMA = 1.25
+# Özgün ölçekte az kapı bulununca akış bu katta bir kez daha çalışır: CVC-FP
+# boyunun 2.2 ile 4.4 katı arasındaki kapılar arama sınırına girer.
+YOKLAMA = 0.5
 
 _BOYUTLAR = np.unique(np.round(KALEM * 1.04 ** np.arange(80)).astype(int))
 _BOYUTLAR = _BOYUTLAR[_BOYUTLAR <= 200]
@@ -133,30 +138,45 @@ def normallestir(gri: np.ndarray) -> tuple[np.ndarray, Olcek]:
 
 
 def kapiyla_dogrula(o: Olcek, yaricaplar: list[float], piksel: int) -> Olcek:
-    """Duvar kalınlığı ölçeklemeyi önerdiyse özgün ölçekte bulunan kapılara
-    bakılır. En az ``EN_AZ_KAPI`` kapının yarıçap ortancası ölçeği verir.
-    Duvar ve kapı ölçeği ``AYRISMA`` katından fazla ayrışırsa kapıya
-    güvenilir (kapı CVC-FP boyundaysa sayfaya dokunulmaz). Kapı yoksa ya da
-    iki ölçek uyuşuyorsa duvarın çarpanı kalır."""
-    if o.carpan == 1.0 or o.olcek is None:
-        return o
+    """Duvar ölçeği kapılarla sınanır. En az ``EN_AZ_KAPI`` kapının yarıçap
+    ortancası ölçeği verir (kapı genişliği gerçekte her planda 80-90 cm
+    civarı). Duvar ve kapı ölçeği ``AYRISMA`` katından fazla ayrışırsa ya da
+    duvar kestirilemediyse kapıya güvenilir. Kapı yoksa ya da iki ölçek
+    uyuşuyorsa duvarın kararı kalır."""
     if len(yaricaplar) < EN_AZ_KAPI:
         return o
     k = float(np.median(yaricaplar)) / KAPI_REFERANS
-    if abs(math.log(k / o.olcek)) <= math.log(AYRISMA):
+    if o.olcek is not None and abs(math.log(k / o.olcek)) <= math.log(AYRISMA):
         return replace(o, kapi=k)
     return replace(o, kapi=k, carpan=_carpan(k, piksel), kapiya_gore=True)
 
 
+def olcek_karari(gri: np.ndarray, s, coz: Callable) -> Olcek:
+    """Sayfanın ölçek çarpanı. ``s``: özgün ölçekteki sonuç (``PlanSonucu``),
+    ``coz``: gri sayfadan ``PlanSonucu`` (yoklama için).
+
+    Duvar kalınlığı kestirilir, özgün ölçekte bulunan kapılarla sınanır
+    (``kapiyla_dogrula``). Özgün ölçekte ``EN_AZ_KAPI``'dan az kapı varsa
+    kapılar arama sınırının (genişlik en çok 200 piksel) dışında olabilir:
+    duvarları kapıya göre ince çizilmiş plan büyütülünce duvar CVC-FP
+    kalınlığına gelirken kapı yarıçapı 200 pikseli geçer (eşyalı planda 2.7
+    katta 220 piksel, olcumler §21). O zaman akış ``YOKLAMA`` katında bir kez
+    daha çalışır, kapılara orada bakılır.
+    """
+    o = olcek_belirle(gri)
+    yaricap = [k.yaricap for k in s.kapilar]
+    if len(yaricap) < EN_AZ_KAPI:
+        y = coz(olcekle(gri, YOKLAMA))
+        yaricap = [k.yaricap / YOKLAMA for k in y.kapilar]
+    return kapiyla_dogrula(o, yaricap, gri.size)
+
+
 def olcekli_coz(gri: np.ndarray, coz: Callable) -> tuple[object, np.ndarray, Olcek]:
     """Taranmış sayfa için: (sonuç, akışın çalıştığı sayfa, ölçek). ``coz``
-    gri sayfadan ``PlanSonucu`` döner (``akis.plani_coz``). Ölçekleme
-    önerilirse akış önce özgün ölçekte çalışır (kapılara bakmak için)."""
-    o = olcek_belirle(gri)
-    if o.carpan == 1.0:
-        return coz(gri), gri, o
+    gri sayfadan ``PlanSonucu`` döner (``akis.plani_coz``). Akış önce özgün
+    ölçekte çalışır, ölçekleme gerekirse bir kez daha."""
     s = coz(gri)
-    o = kapiyla_dogrula(o, [k.yaricap for k in s.kapilar], gri.size)
+    o = olcek_karari(gri, s, coz)
     if o.carpan == 1.0:
         return s, gri, o
     yeni = olcekle(gri, o.carpan)

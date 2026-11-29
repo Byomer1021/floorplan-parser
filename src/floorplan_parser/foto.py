@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from floorplan_parser.akis import PlanSonucu, plani_coz
-from floorplan_parser.olcek import Olcek, kapiyla_dogrula, olcek_belirle, olcekle
+from floorplan_parser.olcek import Olcek, olcek_karari, olcekle
 
 A4_300DPI = (2480, 3508)  # kısa, uzun kenar (piksel)
 _KUCUK = 1000  # kâğıt aramada görüntünün uzun kenarı
@@ -157,16 +157,38 @@ def _kose_iyilestir(gri: np.ndarray, kose: np.ndarray, yarim: float = 20.0) -> n
     return np.array([_dogru_kesisimi(dogrular[i - 1], dogrular[i]) for i in range(4)])
 
 
+def dikdortgen_mi(kose: np.ndarray, tol: float = 3.0) -> bool:
+    """Dört köşenin açıları 90 ± ``tol`` derece içinde mi (perspektif yok)."""
+    kose = kose_sirala(kose)
+    for i in range(4):
+        a, b = kose[i - 1] - kose[i], kose[(i + 1) % 4] - kose[i]
+        cos = float(a @ b) / max(float(np.linalg.norm(a) * np.linalg.norm(b)), 1e-9)
+        if abs(math.degrees(math.acos(np.clip(cos, -1, 1))) - 90) > tol:
+            return False
+    return True
+
+
 def duzelt(
-    gri: np.ndarray, kose: np.ndarray, boyut: tuple[int, int] = A4_300DPI
+    gri: np.ndarray,
+    kose: np.ndarray,
+    boyut: tuple[int, int] = A4_300DPI,
+    oranini_koru: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Kâğıdı tam yukarıdan bakışa çevirir: (sayfa, H). H fotoğraf
     koordinatını sayfa koordinatına taşır. ``boyut`` kısa ve uzun kenar.
-    yatay mı dikey mi, fotoğraftaki kenar uzunluklarından seçilir."""
+    yatay mı dikey mi, fotoğraftaki kenar uzunluklarından seçilir.
+
+    ``oranini_koru``: dörtgen neredeyse dikdörtgense (``dikdortgen_mi``) bu
+    perspektif değil bir bölge seçimidir (dijital plan görüntüsünde elle
+    işaretlenen köşeler). Sayfa o zaman A4'e gerilmez, dörtgenin kendi oranı
+    korunur, uzun kenar yine ``boyut``'un uzun kenarı. A4'e germek kapı
+    yaylarını elipse çeviriyordu (olcumler §21)."""
     kose = kose_sirala(kose)
     yatay = (np.linalg.norm(kose[1] - kose[0]) + np.linalg.norm(kose[2] - kose[3])) / 2
     dikey = (np.linalg.norm(kose[3] - kose[0]) + np.linalg.norm(kose[2] - kose[1])) / 2
     kisa, uzun = boyut
+    if oranini_koru and dikdortgen_mi(kose):
+        kisa = round(uzun * min(yatay, dikey) / max(yatay, dikey))
     gen, yuk = (uzun, kisa) if yatay > dikey else (kisa, uzun)
     hedef = np.array([[0, 0], [gen, 0], [gen, yuk], [0, yuk]], np.float64)
     hom = cv2.getPerspectiveTransform(kose.astype(np.float32), hedef.astype(np.float32))
@@ -193,7 +215,7 @@ def isik_duzelt(gri: np.ndarray, cekirdek: int = 61) -> np.ndarray:
 
 
 def fotograftan_sayfa(
-    gri: np.ndarray, kose: np.ndarray | None = None, isik: bool = True
+    gri: np.ndarray, kose: np.ndarray | None = None, isik: bool = True, oranini_koru: bool = False
 ) -> tuple[np.ndarray, np.ndarray]:
     """Fotoğraf → akışa verilecek sayfa: (sayfa, H). ``kose`` verilmezse
     kâğıt aranır. Bulunamazsa ValueError (arayüz köşeleri kullanıcıya sorar)."""
@@ -201,7 +223,7 @@ def fotograftan_sayfa(
         kose = kagit_bul(gri)
         if kose is None:
             raise ValueError("kâğıdın dört köşesi bulunamadı")
-    sayfa, hom = duzelt(gri, kose)
+    sayfa, hom = duzelt(gri, kose, oranini_koru=oranini_koru)
     if isik:
         sayfa = isik_duzelt(sayfa)
     return sayfa, hom
@@ -227,13 +249,19 @@ def foto_ikile(sayfa: np.ndarray, fark: int = 50) -> tuple[np.ndarray, np.ndarra
 
 
 def fotograftan_coz(
-    gri: np.ndarray, kose: np.ndarray | None = None, fark: int = 50, olcek: bool = False
+    gri: np.ndarray,
+    kose: np.ndarray | None = None,
+    fark: int = 50,
+    olcek: bool = False,
+    oranini_koru: bool = False,
 ) -> tuple[PlanSonucu, np.ndarray, np.ndarray, Olcek | None]:
     """Fotoğraf → (PlanSonucu, sayfa, H, ölçek). Sonuç sayfa koordinatında,
     H fotoğraf koordinatını sayfaya taşır. ``olcek``: ölçek normalleştirme
-    (K-014), sayfa ve H ölçeklenmiş sayfanın. Ölçekleme önerilirse akış önce
-    özgün ölçekte çalışır ve kapılara bakılır (``olcek.kapiyla_dogrula``)."""
-    sayfa, hom = fotograftan_sayfa(gri, kose)
+    (K-014), sayfa ve H ölçeklenmiş sayfanın. Akış önce özgün ölçekte
+    çalışır, kapılara bakılır (``olcek.olcek_karari``), ölçekleme gerekirse
+    bir kez daha.
+    ``oranini_koru``: ``duzelt``'e (elle işaretlenen köşeler için)."""
+    sayfa, hom = fotograftan_sayfa(gri, kose, oranini_koru=oranini_koru)
 
     def coz(sayfa):
         duz, siki = foto_ikile(sayfa, fark)
@@ -244,10 +272,7 @@ def fotograftan_coz(
     s = coz(sayfa)
     if not olcek:
         return s, sayfa, hom, None
-    o = olcek_belirle(sayfa)
-    if o.carpan == 1.0:
-        return s, sayfa, hom, o
-    o = kapiyla_dogrula(o, [k.yaricap for k in s.kapilar], sayfa.size)
+    o = olcek_karari(sayfa, s, coz)
     if o.carpan == 1.0:
         return s, sayfa, hom, o
     sayfa = olcekle(sayfa, o.carpan)

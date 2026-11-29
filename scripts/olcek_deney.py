@@ -6,8 +6,8 @@ eşikleri (duvar çekirdeği 13, kapı yarıçapı en az 75, oda alanı en az 50
 ...) CVC-FP ölçeğine göre. Test bölümüne dokunulmaz (kararlar K-005).
 
 ``--katman``: ``olcek.olcekli_coz`` (K-014: duvar kalınlığı, kapıyla
-doğrulama, kalem kalınlığını koruyan ölçekleme), cevap aynı çarpanla
-taşınır. ``s = 1``'de sonuç katmansız koşuyla birebir aynı olmalı.
+doğrulama, az kapıda yarı boyutta yoklama), cevap aynı çarpanla taşınır.
+``s = 1``'de 62 planın 60'ı katmansız koşuyla birebir aynı.
 
 Kullanım: uv run python scripts/olcek_deney.py [--olcek 0.5,0.7,1,1.6] [--is 2] [--katman]
 """

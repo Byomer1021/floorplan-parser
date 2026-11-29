@@ -9,11 +9,13 @@ from floorplan_parser.olcek import (
     HEDEF,
     KAPI_REFERANS,
     REFERANS,
+    YOKLAMA,
     Olcek,
     kalinlik_kestir,
     kapiyla_dogrula,
     normallestir,
     olcek_belirle,
+    olcek_karari,
 )
 
 
@@ -106,3 +108,39 @@ def test_kapi_duvarla_ayrisirsa_kapiya_guvenilir():
     assert k.carpan == pytest.approx(HEDEF / 1.4) and k.kapiya_gore
     # Az kapı: karar vermez.
     assert kapiyla_dogrula(o, dogru_boy[:2], piksel).carpan == 1.6
+
+
+class _Kapi:
+    def __init__(self, r):
+        self.yaricap = r
+
+
+class _Sonuc:
+    def __init__(self, yaricaplar):
+        self.kapilar = [_Kapi(r) for r in yaricaplar]
+
+
+def test_az_kapida_yarim_boyutta_yoklanir():
+    # Duvar ölçek uygun diyor, özgün ölçekte kapı yok. Yarım boyutta kapılar
+    # CVC-FP boyunun 1.1 katı: özgün ölçekte 2.2 kat büyükler, küçültülür.
+    g = _plan(round(REFERANS), 26)
+    cagri = []
+
+    def coz(sayfa):
+        cagri.append(sayfa.shape)
+        return _Sonuc([KAPI_REFERANS * 1.1] * 4)
+
+    o = olcek_karari(g, _Sonuc([]), coz)
+    assert len(cagri) == 1 and cagri[0][0] == round(g.shape[0] * YOKLAMA)
+    assert o.kapiya_gore and o.kapi == pytest.approx(2.2)
+    assert o.carpan == pytest.approx(HEDEF / 2.2)
+
+
+def test_yeterli_kapi_varsa_yoklanmaz():
+    g = _plan(round(REFERANS), 26)
+
+    def coz(sayfa):
+        raise AssertionError("yoklama olmamalı")
+
+    o = olcek_karari(g, _Sonuc([KAPI_REFERANS] * 5), coz)
+    assert o.carpan == 1.0 and not o.kapiya_gore
