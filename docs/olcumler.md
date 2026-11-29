@@ -1477,3 +1477,72 @@ almak image007'de duvarın mürekkep payını 0.80'den 0.70'e düşürdü.
 mm aralık), ölçülmedi. Kurallar 16 planla seçildi (taralının hepsi image
 grubu), test bölümünde ölçülmedi. Renkli dolgulu planla birlikte
 denenmedi.
+
+## §23 Gerçek dünyadan planlar: Wikimedia Commons, 15 plan (2026-11-30)
+
+Soru: hoca internetten rastgele bir plan basıp getirirse ne olur? Önceki
+bütün ölçümler CVC-FP'den (tek veri seti, çoğu aynı tarzda). Wikimedia
+Commons'tan (açık lisanslı) 16 plan indirildi, biri 145 piksel genişliğinde
+olduğu için çıkarıldı. Görseller depoya girmez (`data/raw/gercek/commons/`,
+kaynak ve lisans `manifest.json`'da). Seçim küçük önizlemelere bakılarak,
+tarz çeşitliliği için yapıldı. Commons'taki ev planlarının çoğu tarihi
+çizim, modern internet planı az.
+
+Her görsel A4 sayfaya sığdırıldı (100 piksel kenar). İki kip: A4 tarama ve
+25 derece sentetik fotoğraf (otomatik köşe). Uygulama varsayılanları
+(ölçek ve stil açık). Cevap yok: değerlendirme sonuç görüntüsüne bakarak,
+kapı ve oda için kaba elle sayımla. Karar: **iyi** (duvar doğru, odaların
+ve kapıların çoğu bulunuyor, az yanlış), **kısmi** (duvar doğru ama
+odaların ya da kapıların önemli bir kısmı eksik ya da çok yanlış var),
+**başarısız** (kullanılabilir çıktı yok ya da yanlış baskın).
+
+| | kaynak (Commons dosyası) | tarz | elle: kapı, oda | tarama: kapı, pencere, oda | karar | fotoğraf: kapı, pencere, oda | karar |
+|---|---|---|---|---|---|---|---|
+| c01 | 1930s state house | dolu, eski, 512 piksel | ~10, ~11 | 14, 8, 23 | kısmi | 13, 40, 50 | başarısız |
+| c02 | 2 bhk Bungalow floor plan | renkli, eşyalı, modern | 7, 10 | 6, 7, 9 | iyi | 8, 9, 10 | iyi |
+| c03 | 30BY35 home plan | ince çift çizgi (CAD) | 9, 10 | 0, 0, 0 | başarısız | 0, 0, 0 | başarısız |
+| c04 | 3d home drawings | renkli bloklar, kapı yazılı kutu | 13, 12 | 0, 5, 7 | başarısız | 0, 19, 55 | kısmi |
+| c05 | A Divided Apartment | dolu, renkli eşya, 1024 piksel | ~14, ~18 | 0, 13, 25 | kısmi | 12, 17, 26 | kısmi |
+| c06 | Abbas kaynaan is alider calan | ince çift çizgi, 587 piksel | 3, 6 | 1, 6, 36 | kısmi | 0, 1, 0 | başarısız |
+| c07 | BALLARAT Waller Estate | dolu, modern | ~12, 11 | 9, 10, 9 | iyi | 10, 11, 12 | iyi |
+| c08 | Beverley Hills Apartment 21-63 | dolu, modern | ~5, ~6 | 1, 10, 5 | kısmi | 0, 9, 5 | kısmi |
+| c09 | Beverley Hills Apartment 8-61 | dolu, modern | 3, ~8 | 2, 7, 3 | başarısız | 2, 6, 5 | başarısız |
+| c11 | Bünker 1902, Winkler Haus | kalın duvar, eski baskı | açıklık, 5 | 0, 11, 4 | kısmi | 4, 33, 41 | başarısız |
+| c12 | Chatsworth | açık gri duvar, tarihi | açıklık, ~20 | 2, 24, 18 | kısmi | 0, 3, 31 | kısmi |
+| c13 | Chodowiecki Basedow Tafel 35 | taralı duvar, üstte cephe | açıklık, ~10 | 25, 130, 30 | kısmi | 40, 103, 33 | kısmi |
+| c14 | Clifford O. Reid, S Type House | karmaşık renkli CAD | sayılmadı | 28, 21, 9 | başarısız | 10, 18, 8 | başarısız |
+| c15 | Cottage houses (1899) | dolu, eski, çatı taraması | açıklık, ~9 | 9, 17, 17 | kısmi | 30, 36, 49 | başarısız |
+| c16 | Orman-Tekke, Beçin | tuğla desenli duvar | açıklık, ~18 | 169, 144, 67 | başarısız | ölçülmedi | |
+
+"Açıklık": kapı yay olarak çizilmemiş, duvarda boşluk. Toplam: taramada 2
+iyi, 8 kısmi, 5 başarısız. Fotoğrafta 2 iyi, 5 kısmi, 7 başarısız (c16
+hariç).
+
+**İyi çalışan:** dolu siyah duvarlı, kapıları yayla çizilmiş modern planlar
+(c02, c07), renkli ve eşyalı olsa da. CVC-FP'nin çizim geleneği.
+
+**Hata türleri** (sıklık sırasıyla):
+
+1. **Kapı yay olarak çizilmemiş:** açıklık, yazılı kutu ya da harf (c04,
+   c11, c12, c13, c15, c16). Akış kapıyı yaydan buluyor, bu planlarda oda
+   grafı bağlantısız.
+2. **Oda ince pencere çizgisinden dışarı sızıyor:** c08 (yatak odası), c09
+   (salon, oturma, yemek), c07 (salon). Modern planlarda pencere duvar
+   boşluğunda ince çift çizgi. Eğik cumba pencerelerini pencere bulucu
+   tanımıyor, boşluk kapanmıyor.
+3. **İnce çizgili CAD** (1-2 piksel çift çizgi): c03 iki kipte, c06
+   fotoğrafta. Stil kuralı kalın kenar istiyor (tablo ve merdiveni ayırmak
+   için, §22).
+4. **Fotoğrafta küçük ve eski görseller bozuluyor:** c01, c06, c11, c15.
+   Görsel 3-6 kat büyütülüp bulanıklaşınca, eski baskılarda yarım ton
+   dokusu gürültüye dönüyor.
+5. **Koyu renkli dolgu taramada duvar sanılıyor:** c04. Fotoğrafta kâğıda
+   göre eşik bunu önlüyor.
+6. **Plan dışı çizim** (cephe, ağaç, araba, çatı taraması) sahte kapı ve
+   pencere üretiyor: c13, c14, c15.
+7. **Süre:** c16 taramada 441 s (tuğla çizgileri ince duvar sanılıp sayfa 2
+   kat büyütülüyor, 67 oda, 169 kapı). c13 93 s, c11 fotoğrafta 76 s, c04
+   fotoğrafta 68 s. Arayüzde süre sınırı yok, demoda sayfa donuk kalır.
+
+**Sınırlar:** tek kişinin bakışla kararı, cevap yok, sayılar kaba. Seçim
+Commons'ta bulunanla sınırlı, çoğu tarihi. Fotoğraflar sentetik.
