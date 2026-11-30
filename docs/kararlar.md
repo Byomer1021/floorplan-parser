@@ -490,6 +490,14 @@ açık. Dolu planda sonuç birebir aynı (girdi aynen döner). Kütüphanede
 - sayi (taranmış, her çizgi kalın) dolu sayılıyor ve dokunulmuyor.
 - Renkli dolgulu planla birlikte denenmedi.
 
+**Ek (2026-11-30, ince çift çizgi yedeği, [olcumler §25](olcumler.md)):** CAD
+çıktılarında duvar iki ince çizgi ve uçları kapı boşluğunda açık, kanal
+kapalı bir beyaz bileşen değil. Stil adımı başka hiçbir şey bulamazsa
+(`stil.ince_cift_cizgi`) uzun yatay ve dikey ince çizgi çiftlerinin arası,
+aralıkları en sık aralığa %25 yakınsa doldurulur. Yalnız yedek olduğu için
+geliştirmenin stil planlarında taramada etkisi yok. Gerçek dünyada c03'te
+hiçbir şeyden duvarlar ve 4 odaya. Yalnız yatay ve dikey duvar.
+
 ## K-012: Arayüz: Gradio, geçerli (2026-11-26)
 
 Şart (K-010): fotoğraf bir arayüzden yüklenecek. Kod `arayuz.py`, başlatma

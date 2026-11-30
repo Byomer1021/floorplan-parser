@@ -1606,3 +1606,55 @@ açıklık (salon ile merdiven, mutfak ve koridor), graf tamamen bağlı. c15'te
 (kapılar boşluk olarak çizilmiş) 14 geçiş, yatak odası ve salon
 arasındakiler doğru, merdiven basamakları ayrı oda sanıldığı için oradakiler
 gürültü. c12'de 7, c11'de 0.
+
+## §25 İnce çift çizgi yedeği ve gerçek dünya setinde son durum (2026-11-30)
+
+**İnce çift çizgi** (CAD çıktısı, c03 ve c06). Duvar 1-2 piksellik iki
+paralel çizgi, aralık c03'te A4'te 37 piksel. Stil adımının kanal kuralı
+kalın kenar istiyor (tablo ve merdiveni ayırmak için, §22), bu çizgiler
+tablo çizgisi kadar ince. Ağ özelliği denendi (duvar kanalları birbirine
+bağlı, kutuları seyrek): c03'te hiç aday kanal yok, c06'da kanallar kolon
+kareleriyle bölünmüş dolu dikdörtgenler. Teşhis (c03): duvar uçları kapı
+boşluğunda kapatılmamış, kanal odaya açılıyor ve 3.8 milyon piksellik oda
+bileşenine karışıyor. Kapalı kanal arayan yöntem burada çalışmaz.
+
+Seçilen (`stil.ince_cift_cizgi`, yalnız yedek): stil adımı başka hiçbir şey
+bulamadığında ("bilinmiyor") uzun yatay ve dikey ince çizgiler (80
+piksellik açma) ayrılır, aralarındaki dik beyaz koşulardan en sık aralığa
+%25 yakın olanlar doldurulur, köşe ve kavşaklar en sık aralık kadar bir
+kapamayla kapanır. Boyanan alan sayfanın 0.002'sinden azsa yok sayılır.
+
+- c03: hiçbir şey bulunamıyordu. Şimdi duvarların hepsi ve 4 oda (otopark,
+  küçük oda, mutfak ve geri kalanı tek bölge). Kapılar sarı çizilmiş,
+  griye çevrilince kâğıda yakın kalıyor ve kayboluyor. Kapı boşlukları da
+  kapanmıyor, salon, yatak odaları ve banyo birleşiyor. Taramada ve
+  fotoğrafta aynı.
+- c06 değişmedi: küçük görsel (587 piksel) A4'e 4 kat büyütülünce çizgiler
+  kalınlaşıyor, kapı planı dolu sayıyor, yedeğe sıra gelmiyor.
+- Geliştirmenin 24 stil planında taramada etkisi yok (hiçbiri "bilinmiyor"
+  değil). Fotoğrafta yalnız image006 değişti (açık şerit boyandıktan sonra
+  kalan, yedekle dolduruldu): duvar IoU 0.149'dan 0.295'e, bir fazla oda.
+  24 planda duvar 0.334'ten 0.340'a, oda 0.317'den 0.316'ya.
+
+**Gerçek dünya seti, §23'ten bu yana** (güvenlik, pencere çubuğu, geçiş,
+ince çift çizgi yedeği). Sayılar değişen planlar, karar görüntüyle:
+
+| | önce: kapı, pencere, oda | sonra: kapı, pencere, oda, geçiş | karar |
+|---|---|---|---|
+| c02 tarama | 6, 7, 9 | 6, 7, 9, 3 | iyi (3 gerçek açıklık eklendi) |
+| c03 tarama | 0, 0, 0 | 0, 0, 4, 2 | başarısız → kısmi |
+| c03 fotoğraf | 0, 0, 0 | 0, 0, 4, 2 | başarısız → kısmi |
+| c09 tarama | 2, 7, 3 | 2, 7, 6, 2 | başarısız → kısmi |
+| c09 fotoğraf | 2, 6, 5 | 2, 6, 8, 4 | başarısız → kısmi |
+| c15 tarama | 9, 17, 17 | 9, 17, 17, 14 | kısmi (graf bağlandı) |
+| c16 | 441 s | 90 s sınırına takılır (c16 ile denenmedi, sınır testle doğrulandı) | başarısız |
+
+Toplam: taramada 2 iyi, 10 kısmi, 3 başarısız (önce 2, 8, 5). Fotoğrafta 2
+iyi, 7 kısmi, 5 başarısız (önce 2, 5, 7, c16 hariç). Çöp çıkan sonuçlarda
+(c01, c04, c11, c12, c15 fotoğrafta) geçişler de gürültü (23-48), bu
+sonuçlarda arayüz uyarı veriyor.
+
+**Hâlâ açık:** renkli kapı çizgisi griye çevrilince kayboluyor (c03 sarı).
+Küçük görseller fotoğrafta gürültüye dönüyor (c01, c06, c11, c15). Plan dışı
+çizimler (c13 cephe, c14 ağaç ve araba). Kapı yazılı kutu olarak çizilmiş
+plan (c04). Kesin sayı için gerçek dünya setinin elle çizilmiş cevabı yok.

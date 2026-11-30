@@ -60,19 +60,24 @@ KANAL_KENAR = 5.0
 SERIT_FARK = 50  # foto.foto_ikile'nin kâğıt farkı
 SERIT_KAGIT = 25  # şerit eşiği: Otsu ya da kâğıttan bu kadar koyu
 SERIT_EN_COK = 60  # şerit genişliği en çok (piksel, A4)
+INCE_BOY = 80  # ince çift çizgi yedeği: uzun yatay/dikey çizgi en az (piksel, A4)
+INCE_ARALIK = (4, 60)  # çift çizgi aralığı (piksel, A4)
+INCE_TOL = 0.25  # en sık aralığa göre pay
+INCE_EN_AZ = 0.002  # boyanan alan sayfanın bundan azıysa yok sayılır
 
 
 @dataclass
 class Stil:
-    ad: str  # "dolu", "taralı", "çift çizgi", "taralı ve çift çizgi", "bilinmiyor"
+    ad: str  # "dolu", "taralı", "çift çizgi", "taralı ve çift çizgi", "ince çift çizgi", "bilinmiyor"
     kalin_pay: float  # kalın mürekkep / sayfa (A4 ölçeğinde)
     tarama_pay: float = 0.0  # boyanan tarama bölgesi / sayfa
     kanal_pay: float = 0.0  # boyanan kanal / sayfa
     serit_pay: float = 0.0  # fotoğrafta boyanan açık şerit / sayfa
+    ince_pay: float = 0.0  # ince çift çizgi yedeğinin boyadığı / sayfa
 
     @property
     def boyandi(self) -> bool:
-        return self.tarama_pay > 0 or self.kanal_pay > 0 or self.serit_pay > 0
+        return self.tarama_pay > 0 or self.kanal_pay > 0 or self.serit_pay > 0 or self.ince_pay > 0
 
 
 def a4_olcekle(gri: np.ndarray) -> tuple[np.ndarray, float]:
@@ -141,6 +146,62 @@ def kanallar(ikili: np.ndarray, etiket: np.ndarray, istat: np.ndarray) -> np.nda
     return kabul[etiket]
 
 
+def _beyaz_kosular(cizgi: np.ndarray, en_az: int, en_cok: int) -> np.ndarray:
+    """Her sütunda iki çizgi pikseli arasındaki beyaz koşular, (sütun, baş,
+    son) satırları. Boyu [en_az, en_cok] aralığında olanlar."""
+    a = (cizgi > 0).astype(np.int8)
+    fark = np.diff(
+        np.vstack([np.zeros((1, a.shape[1]), np.int8), a, np.zeros((1, a.shape[1]), np.int8)]),
+        axis=0,
+    )
+    out = []
+    for x in np.flatnonzero(a.any(axis=0)):
+        bas = np.flatnonzero(fark[:, x] == 1)
+        son = np.flatnonzero(fark[:, x] == -1)
+        if len(bas) < 2:
+            continue
+        b, s = bas[1:], son[:-1]  # beyaz koşu: bir çizginin sonundan sonrakinin başına
+        boy = b - s
+        sec = (boy >= en_az) & (boy <= en_cok)
+        out.extend((x, int(p), int(q)) for p, q in zip(s[sec], b[sec], strict=True))
+    return np.array(out, np.int64).reshape(-1, 3)
+
+
+def ince_cift_cizgi(ikili: np.ndarray) -> np.ndarray | None:
+    """İnce çift çizgili duvar yedeği (bool, A4 ölçeğinde) ya da None.
+
+    CAD çıktılarında duvar iki ince paralel çizgi ve uçları kapı boşluğunda
+    kapatılmamış. Kanal kapalı bir beyaz bileşen değil, ``kanallar`` bulamıyor
+    (olcumler §25). Uzun yatay ve dikey ince çizgiler (``INCE_BOY`` piksellik
+    açma) ayrılır, aralarındaki dik beyaz koşulardan en sık aralığa
+    ``INCE_TOL`` kadar yakın olanlar doldurulur. Köşe ve kavşaklardaki kare
+    boşluklar en sık aralık kadar bir kapamayla kapanır.
+    """
+    en_az, en_cok = INCE_ARALIK
+    yonler = []
+    for yatay in (True, False):
+        se = np.ones((1, INCE_BOY), np.uint8) if yatay else np.ones((INCE_BOY, 1), np.uint8)
+        cizgi = cv2.morphologyEx(ikili, cv2.MORPH_OPEN, se)
+        yonler.append((yatay, _beyaz_kosular(cizgi if yatay else cizgi.T, en_az, en_cok)))
+    boylar = np.concatenate([k[:, 2] - k[:, 1] for _, k in yonler])
+    if len(boylar) == 0:
+        return None
+    mod = int(np.argmax(np.bincount(boylar, weights=None)))
+    alt, ust = (1 - INCE_TOL) * mod, (1 + INCE_TOL) * mod
+    dolgu = np.zeros(ikili.shape, np.uint8)
+    for yatay, k in yonler:
+        boy = k[:, 2] - k[:, 1]
+        k = k[(boy >= alt) & (boy <= ust)]
+        d = np.zeros(ikili.shape if yatay else ikili.shape[::-1], np.uint8)
+        for x, p, q in k:
+            d[p:q, x] = 255
+        dolgu = np.maximum(dolgu, d if yatay else d.T)
+    dolgu = cv2.morphologyEx(dolgu, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    dolgu = cv2.morphologyEx(dolgu, cv2.MORPH_CLOSE, np.ones((mod + 4, mod + 4), np.uint8))
+    m = dolgu > 0
+    return m if m.mean() >= INCE_EN_AZ else None
+
+
 def stil_coz(gri: np.ndarray) -> tuple[Stil, np.ndarray | None]:
     """(stil, boyanacak maske özgün boyutta ya da None)."""
     a4, f = a4_olcekle(gri)
@@ -164,11 +225,17 @@ def stil_coz(gri: np.ndarray) -> tuple[Stil, np.ndarray | None]:
         (False, False): "bilinmiyor",
     }[(tp > 0, kn > 0)]
     stil = Stil(ad, kp, tp, kn)
+    boya = tarama | kanal
     if not stil.boyandi:
-        return stil, None
+        # Yedek: kapalı kanal yok ama ince çift çizgi olabilir (CAD çıktısı).
+        ince = ince_cift_cizgi(ikili)
+        if ince is None:
+            return stil, None
+        stil = Stil("ince çift çizgi", kp, ince_pay=float(ince.mean()))
+        boya = ince
     # Kanal ile kenar çizgisi arasında yeniden boyutlandırmadan kalan boşluk
     # olmasın: bir piksel genişletilir.
-    maske = cv2.dilate((tarama | kanal).astype(np.uint8), np.ones((3, 3), np.uint8))
+    maske = cv2.dilate(boya.astype(np.uint8), np.ones((3, 3), np.uint8))
     if f != 1.0:
         maske = cv2.resize(maske, gri.shape[1::-1], interpolation=cv2.INTER_NEAREST)
     return stil, maske > 0
@@ -209,7 +276,7 @@ def foto_duvar_doldur(sayfa: np.ndarray) -> tuple[np.ndarray, Stil]:
         sayfa[serit] = 0
     sayfa, st = duvar_doldur(sayfa)
     if serit is not None:
-        ad = "taralı" if st.ad in ("dolu", "bilinmiyor") else st.ad
+        ad = "taralı" if st.ad in ("dolu", "bilinmiyor", "ince çift çizgi") else st.ad
         st = replace(st, ad=ad, serit_pay=float(serit.mean()))
     return sayfa, st
 

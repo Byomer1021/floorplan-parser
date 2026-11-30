@@ -111,3 +111,19 @@ def test_bulanik_tarama_seridi_boyanir():
     yeni, st = foto_duvar_doldur(g)
     assert st.ad == "taralı" and st.boyandi
     assert yeni[207, 1500] == 0
+
+
+def test_ince_cift_cizgi_yedegi():
+    """CAD çıktısı: duvar iki ince çizgi (2 px, aralık 36), kapı boşluğunda
+    uçlar kapatılmamış. Kanal kapalı değil, yedek doldurur."""
+    g = _bos()
+    for d in (0, 38):  # dış duvar: iki dikdörtgen
+        cv2.rectangle(g, (300 + d, 300 + d), (3200 - d, 2200 - d), 0, 2)
+    for x in (1700, 1738):  # ara duvar, 1100-1300 arası açık, uçlar kapalı değil
+        cv2.line(g, (x, 338), (x, 1100), 0, 2)
+        cv2.line(g, (x, 1300), (x, 2162), 0, 2)
+    st, maske = stil_coz(g)
+    assert st.ad == "ince çift çizgi" and st.boyandi
+    assert maske[319, 1000] and maske[700, 1719]  # dış ve ara duvarın içi
+    assert not maske[1200, 1719]  # açıklık boyanmadı
+    assert not maske[1200, 1000]  # oda boyanmadı

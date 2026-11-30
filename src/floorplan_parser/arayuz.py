@@ -65,6 +65,7 @@ STIL_ADI = {
     "taralı": "hatched",
     "çift çizgi": "double line",
     "taralı ve çift çizgi": "hatched and double line",
+    "ince çift çizgi": "thin double line",
     "bilinmiyor": "unknown",
 }
 
