@@ -153,6 +153,12 @@ duvar IoU 0.130'dan 0.574'e, oda F1 0.197'den 0.459'a. Çift çizgide oda
 0.750, kapı 0.970. Taralıda oda 0.448, kapı bulunmuyor
 ([K-011](docs/kararlar.md), [olcumler §22](docs/olcumler.md)).
 
+"Colored scan: lighten dark colored fills" (varsayılan açık, yalnız tarama
+kipinde) koyu renkli oda dolgusunu kâğıda çeker. Sentetik ahşap zeminli
+planlarda oda F1 0'dan 0.800'e (gri planla aynı), açık renkli ve gri
+planlarda sonuç değişmez ([K-015](docs/kararlar.md), [olcumler
+§26](docs/olcumler.md)).
+
 ## Kısıt: öğrenilmiş model yok
 
 YOLO, CNN, segmentasyon ağı, önceden eğitilmiş ağırlık kullanılmıyor

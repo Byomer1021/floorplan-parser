@@ -1658,3 +1658,71 @@ sonuçlarda arayüz uyarı veriyor.
 Küçük görseller fotoğrafta gürültüye dönüyor (c01, c06, c11, c15). Plan dışı
 çizimler (c13 cephe, c14 ağaç ve araba). Kapı yazılı kutu olarak çizilmiş
 plan (c04). Kesin sayı için gerçek dünya setinin elle çizilmiş cevabı yok.
+
+## §26 Renkli plan akışta (2026-11-30)
+
+§19'un 8 geliştirme planı ve aynı sentetik dolgular (yok, pastel, orta,
+ahşap). İki kip: tarama (renkli sayfa) ve renkli sentetik fotoğraf (her
+kanal `foto_uret` ile aynı tohumla, 25 derece, otomatik köşe).
+`scripts/renk_akis_deney.py`, sonuçlar `results/renk/renk_akis.csv`.
+Kararlar K-015.
+
+**Son sürüm** (taramada çevredeki dolguya bölme, açık dolguya dokunmama,
+çizgi sınıfı yok):
+
+| kip | dolgu | renk adımı | duvar | kapı | pencere | oda | kenar |
+|---|---|---|---|---|---|---|---|
+| tarama | ahşap | kapalı | 0.124 | 0.000 | 0.613 | 0.000 | 0.000 |
+| tarama | ahşap | açık | 0.915 | 0.895 | 0.766 | 0.800 | 0.440 |
+| tarama | orta, pastel, yok | kapalı ve açık | 0.915 | 0.895 | 0.766 | 0.800 | 0.440 |
+| fotoğraf | ahşap | kapalı | 0.833 | 0.662 | 0.412 | 0.566 | 0.078 |
+| fotoğraf | ahşap | açık (sınırsız) | 0.848 | 0.762 | 0.537 | 0.671 | 0.165 |
+| fotoğraf | orta | kapalı | 0.865 | 0.887 | 0.667 | 0.800 | 0.603 |
+| fotoğraf | orta | açık (sınırsız) | 0.864 | 0.893 | 0.676 | 0.802 | 0.557 |
+
+Taramada ahşap gri planla birebir aynı sonuca çıkıyor, öteki dolgularda
+hiçbir şey değişmiyor. Dolgusuz (gri) planda iki kipte de açık ve kapalı
+birebir aynı (renkli piksel yok).
+
+**Ara sürümler** (aynı tablo, neden değişti):
+
+1. Renkli pikseli düz kâğıt yapmak, ince renkli çizgiyi mürekkep: taramada
+   ahşap 0.820/0.842/0.611 (duvar/kapı/oda) ama orta ton kötüleşti
+   (0.868/0.849/0.773), fotoğrafta ahşapta kapı 0.025. Dolgunun üstündeki
+   siyah çizginin kenarı (yumuşatma, bulanıklık) dolgunun rengini alıp
+   siliniyordu.
+2. Çevredeki dolguya bölmek: fotoğrafta ahşapta kapı 0.724'e çıktı ama
+   taramada orta ton yine kötü. Teşhis: kötüleşme çizgi sınıfından.
+   Sentetik dolgunun çizgiler arasında kalan ince şeritleri çizgi sanılıp
+   26 bin piksel sahte mürekkep oldu.
+3. Dolguya değen ince parçalar çizgi sayılmadı: taramada her şey düzeldi.
+   Fotoğrafta orta ton hâlâ kötü (kapı 0.759). Teşhis: fotoğrafta orta
+   tonun doygunluğu 61-77, gürültü dolguyu parçalıyor, parçalar çizgi
+   sanıldı (sayfanın %0.44'ü sahte mürekkep).
+4. Çizgi için doygunluk 120: fotoğrafta orta ton düzeldi. Ama c03'ün sarı
+   kapı yayı (1-2 piksel, doygunluk ortancası 72) yakalanmadı.
+5. Çizgi için çevre testi (2 piksellik çevrede doygunluk düşük): c03'te
+   yaylar yakalandı ama ölçü ve merdiven çizgileri de mürekkep oldu, stil
+   adımı planı çift çizgi sanıp oda sayısı 4'ten 0'a düştü. Çizgi sınıfı
+   bırakıldı.
+
+**Renkli gerçek planlar** (A4, taramada açık dolguya dokunmama, fotoğrafta
+sınırsız deneme):
+
+| plan | kip | kapalı: kapı, pencere, oda | açık: kapı, pencere, oda |
+|---|---|---|---|
+| c02 | tarama ve fotoğraf | 6, 7, 9 / 8, 7, 10 | aynı |
+| c03 | tarama ve fotoğraf | 0, 0, 4 | aynı |
+| c04 | tarama | 0, 5, 11 | 1, 7, 7 |
+| c05 | tarama | 0, 14, 25 | 0, 14, 25 |
+| c05 | fotoğraf | 12, 21, 26 | 0, 15, 41 |
+| c14 | tarama | 28, 16, 7 | 34, 17, 8 |
+
+- c04 taramada (görüntüyle): mutfak, salon ve yatak odaları artık duvar
+  sanılmıyor. Yemek odası (doygunluğu düşük koyu gri) ve tuvaletler hâlâ
+  duvar, odalar ayrılmıyor (kapılar yazılı kutu).
+- c05 fotoğrafta renk adımı kapıları 12'den 0'a düşürdü (renkli mobilya).
+  Bu yüzden arayüzde renk adımı yalnız taramada, fotoğrafta kapalı.
+
+**Sınırlar:** dolgu sentetik ve yalnız oda dolgusu. Gerçek renkli plan
+5 tane, karar görüntüyle. Az doygun koyu ton ve renkli kapı yayı açık.

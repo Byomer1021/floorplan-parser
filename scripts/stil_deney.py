@@ -92,7 +92,7 @@ def foto_is(o, doldur: bool) -> dict:
     if kose is None:
         return {**satir, "kagit": 0}
     t0 = time.perf_counter()
-    s, duz, hom, ol, st = fotograftan_coz(foto.goruntu, kose, olcek=True, stil=doldur)
+    s, duz, hom, ol, st, _ = fotograftan_coz(foto.goruntu, kose, olcek=True, stil=doldur)
     sure = round(time.perf_counter() - t0, 2)
 
     def tasi(q):

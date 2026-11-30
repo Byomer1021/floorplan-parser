@@ -32,6 +32,7 @@ from floorplan_parser.gorsel import (
 )
 from floorplan_parser.oda import DIS
 from floorplan_parser.olcek import Olcek, olcekli_coz
+from floorplan_parser.renk import Renk, renk_uygula
 from floorplan_parser.stil import Stil, a4_olcekle, duvar_doldur
 
 ONIZLEME = 1600  # köşe ekranının uzun kenarı (piksel)
@@ -58,6 +59,7 @@ class Sonuc:
     sure: float
     olcek: Olcek | None = None  # ölçek normalleştirme kapalıysa None
     stil: Stil | None = None  # duvar stili adımı kapalıysa None
+    renk: Renk | None = None  # renk adımı kapalıysa ya da renkli piksel yoksa None
 
 
 STIL_ADI = {
@@ -122,15 +124,23 @@ def coz(
     tarama: bool = False,
     olcek: bool = False,
     stil: bool = False,
+    renk: bool = False,
 ) -> Sonuc:
     """Tek girdi için uçtan uca. ``tiklanan`` dört nokta ise köşeler onlar.
     Değilse kâğıt aranır, bulunamazsa ValueError. ``olcek``: sayfa önce
     ölçek normalleştirmeden geçer (K-014). ``stil``: taralı ve çift çizgili
     duvar boyanır (K-011). Boyandıysa ölçek normalleştirme atlanır, taramada
-    sayfa A4 boyutuna getirilir."""
+    sayfa A4 boyutuna getirilir. ``renk``: taramada koyu renkli dolgu kâğıda
+    çekilir (K-015), gri girdide etkisiz. Fotoğrafta kullanılmaz: ışık
+    düzeltmesi dolguyu zaten kâğıda yaklaştırıyor, gerçek bir planda (c05)
+    renk adımı fotoğrafta kapıları 12'den 0'a düşürdü (olcumler §26)."""
     gri = gri_yap(foto)
+    renkli = np.asarray(foto) if renk and np.asarray(foto).ndim == 3 else None
     t0 = time.perf_counter()
     if tarama:
+        rk = None
+        if renkli is not None:
+            gri, rk = renk_uygula(gri, renkli)
         st = None
         if stil:
             gri, st = duvar_doldur(gri)
@@ -138,16 +148,17 @@ def coz(
                 gri, _ = a4_olcekle(gri)
                 olcek = False
         if not olcek:
-            return Sonuc(gri, plani_coz(gri), None, TARAMA, time.perf_counter() - t0, None, st)
+            s = plani_coz(gri)
+            return Sonuc(gri, s, None, TARAMA, time.perf_counter() - t0, None, st, rk)
         s, sayfa, o = olcekli_coz(gri, plani_coz)
-        return Sonuc(sayfa, s, None, TARAMA, time.perf_counter() - t0, o, st)
+        return Sonuc(sayfa, s, None, TARAMA, time.perf_counter() - t0, o, st, rk)
     if tiklanan and len(tiklanan) == 4:
         kose, kaynak = kose_sirala(np.array(tiklanan, np.float64)), ELLE
     else:
         kose, kaynak = kagit_bul(gri), OTOMATIK
         if kose is None:
             raise ValueError("paper not found: click its four corners on the photo")
-    s, sayfa, _, o, st = fotograftan_coz(
+    s, sayfa, _, o, st, _ = fotograftan_coz(
         gri, kose, olcek=olcek, oranini_koru=kaynak == ELLE, stil=stil
     )
     return Sonuc(sayfa, s, kose, kaynak, time.perf_counter() - t0, o, st)
@@ -263,6 +274,7 @@ def zamanli_coz(
     olcek: bool = False,
     stil: bool = False,
     sure: float | None = None,
+    renk: bool = False,
 ) -> Sonuc:
     """``coz`` ayrı bir süreçte, en çok ``sure`` saniye (varsayılan
     ``SURE_SINIRI``). Aşılırsa süreç durdurulur, TimeoutError. İş parçacığı
@@ -272,7 +284,7 @@ def zamanli_coz(
     ctx = mp.get_context("spawn")
     alici, verici = ctx.Pipe(duplex=False)
     p = ctx.Process(
-        target=_coz_isci, args=(verici, (foto, tiklanan, tarama, olcek, stil)), daemon=True
+        target=_coz_isci, args=(verici, (foto, tiklanan, tarama, olcek, stil, renk)), daemon=True
     )
     p.start()
     verici.close()
@@ -331,6 +343,12 @@ def ozet(r: Sonuc) -> str:
         )
     elif st is not None and st.ad == "bilinmiyor":
         metin += " Wall style: no solid, hatched or double-line walls found."
+    rk = r.renk
+    if rk is not None:
+        metin += (
+            f" Colors: {100 * rk.dolgu_pay:.0f}% of the page was dark colored fill, "
+            "lightened to paper before parsing."
+        )
     for u in uyarilar(r):
         metin += f"\n\n**Warning:** {u}"
     return metin
@@ -352,6 +370,7 @@ def json_sozluk(r: Sonuc) -> dict:
         "scale_factor": None if o is None else round(o.carpan, 3),
         "door_scale": None if o is None or o.kapi is None else round(o.kapi, 3),
         "wall_style": None if r.stil is None else STIL_ADI[r.stil.ad],
+        "colored_fill_share": None if r.renk is None else round(r.renk.dolgu_pay, 4),
         "warnings": uyarilar(r),
         "time_s": round(r.sure, 2),
     }
@@ -419,12 +438,12 @@ def uygulama():
         return g, tiklanan, mesaj
 
     # Gradio ilerleme çubuğunu varsayılan değerden tanıyor.
-    def calistir(foto, tiklanan, tarama, olcekle, stil, ilerleme=gr.Progress()):  # noqa: B008
+    def calistir(foto, tiklanan, tarama, olcekle, stil, renk, ilerleme=gr.Progress()):  # noqa: B008
         if foto is None:
             raise gr.Error("Upload a photo or a scan first.")
         ilerleme(0.1, desc="Parsing")
         try:
-            r = zamanli_coz(foto, tiklanan, tarama, olcekle, stil)
+            r = zamanli_coz(foto, tiklanan, tarama, olcekle, stil, renk=renk)
         except ValueError as e:
             raise gr.Error(str(e)) from e
         except TimeoutError as e:
@@ -460,6 +479,9 @@ def uygulama():
                     label="Normalize drawing scale (from wall thickness)", value=True
                 )
                 stil = gr.Checkbox(label="Detect hatched and double-line walls", value=True)
+                renk = gr.Checkbox(
+                    label="Colored scan: lighten dark colored fills (scan mode only)", value=True
+                )
                 with gr.Row():
                     ornek_d = gr.Button("Sample photo")
                     sifirla_d = gr.Button("Reset corners")
@@ -487,7 +509,7 @@ def uygulama():
         ornek_d.click(ornek_yaz, None, giris)
         coz_d.click(
             calistir,
-            [foto, tiklanan, tarama, olcekle, stil],
+            [foto, tiklanan, tarama, olcekle, stil, renk],
             [sonuc_g, graf_g, sayfa_g, json_g, dosya, ozet_md],
         )
     return demo

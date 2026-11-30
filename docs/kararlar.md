@@ -714,3 +714,41 @@ Kalan: çift kanatlı kapı. CVC-FP'de boşluktaki iki çeyrek yay çift kanatl�
 pencere (K-008, pencere ikinci tur), bu planda kapı. Çizimden ayırt
 edilemiyor, planın geleneğine bağlı. Hocanın planında hangisi olduğu
 bilinmiyor.
+
+## K-015: Renkli plan: koyu renkli dolgu taramada kâğıda çekilir, geçerli (2026-11-30)
+
+Akış gri çalışıyor, renk ilk adımda kayboluyor. Ahşap gibi koyu ve dokulu
+dolgu griye çevrilince mürekkep sayılıyor, akış çöküyor (olcumler §19:
+duvar IoU 0.124, kapı ve oda 0). Hoca internetten rastgele bir plan
+getirecek, internet planlarının çoğu renkli.
+
+**Karar** (`renk.py`): tarama kipinde canlı renkli pikseller (HSV
+doygunluğu ve parlaklığı 60'tan büyük) dolgu sayılır ve çevredeki dolgunun
+parlaklığına (15 piksellik karede en büyük) bölünerek kâğıda çekilir. Düz
+dolgu kâğıt olur, dolgunun üstündeki siyah çizginin rengi almış kenarı
+dolgudan koyu olduğu için koyu kalır. Dolgu zaten kâğıttan 50 seviyeden az
+koyuysa (pastel, orta ton) dokunulmaz.
+
+**Ölçülen** ([olcumler §26](olcumler.md), 8 geliştirme planı, sentetik
+renkli dolgu): taramada ahşap duvar 0.124 → 0.915, kapı 0 → 0.895, oda 0 →
+0.800 (gri planla birebir aynı). Pastel, orta ton ve dolgusuz planlarda
+sonuç birebir aynı. Gri girdide renkli piksel yok, girdi aynen döner.
+
+**Fotoğrafta kullanılmıyor.** Işık düzeltmesi (`foto.isik_duzelt`) geniş
+dolguyu zaten kâğıda yaklaştırıyor. Fotoğrafta sentetik ahşapta kazanç
+var (kapı 0.662 → 0.762) ama gerçek bir planda (c05, renkli mobilya)
+kapılar 12'den 0'a düştü.
+
+**Denenip bırakılan:**
+
+- Renkli pikseli düz kâğıt yapmak: dolgunun üstündeki çizgilerin kenarı
+  siliniyor, fotoğrafta ahşapta kapı 0.025'e düştü.
+- İnce renkli çizgiyi mürekkep yapmak (sarı kapı yayı griye çevrilince
+  kayboluyor). Sentetik dolguda ve fotoğraf gürültüsünde sahte mürekkep
+  üretti. Çevresi kâğıt olan çizgilerle sınırlanınca gerçek planda (c03)
+  ölçü ve merdiven çizgileri de mürekkep oldu, oda 4'ten 0'a düştü.
+
+**Sınırlar:** az doygun koyu tonlar (gri dolgu, koyu gri yemek odası c04'te)
+ayrılmıyor. Renkli kalın duvar dolgu sayılıp açılır. Renkli kapı yayı hâlâ
+kayboluyor. Siyah beyaz basılmış renkli plan renk bilgisini kaybeder.
+Arayüzde "Colored scan: lighten dark colored fills", varsayılan açık.

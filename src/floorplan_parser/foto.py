@@ -18,6 +18,7 @@ import numpy as np
 
 from floorplan_parser.akis import PlanSonucu, plani_coz
 from floorplan_parser.olcek import Olcek, olcek_karari, olcekle
+from floorplan_parser.renk import Renk, renk_uygula
 from floorplan_parser.stil import Stil, foto_duvar_doldur
 
 A4_300DPI = (2480, 3508)  # kısa, uzun kenar (piksel)
@@ -256,16 +257,28 @@ def fotograftan_coz(
     olcek: bool = False,
     oranini_koru: bool = False,
     stil: bool = False,
-) -> tuple[PlanSonucu, np.ndarray, np.ndarray, Olcek | None, Stil | None]:
-    """Fotoğraf → (PlanSonucu, sayfa, H, ölçek, duvar stili). Sonuç sayfa
-    koordinatında, H fotoğraf koordinatını sayfaya taşır. ``olcek``: ölçek
-    normalleştirme (K-014), sayfa ve H ölçeklenmiş sayfanın. Akış önce özgün
-    ölçekte çalışır, kapılara bakılır (``olcek.olcek_karari``), ölçekleme
-    gerekirse bir kez daha.
+    renkli: np.ndarray | None = None,
+) -> tuple[PlanSonucu, np.ndarray, np.ndarray, Olcek | None, Stil | None, Renk | None]:
+    """Fotoğraf → (PlanSonucu, sayfa, H, ölçek, duvar stili, renk). Sonuç
+    sayfa koordinatında, H fotoğraf koordinatını sayfaya taşır. ``olcek``:
+    ölçek normalleştirme (K-014), sayfa ve H ölçeklenmiş sayfanın. Akış önce
+    özgün ölçekte çalışır, kapılara bakılır (``olcek.olcek_karari``),
+    ölçekleme gerekirse bir kez daha.
     ``oranini_koru``: ``duzelt``'e (elle işaretlenen köşeler için).
     ``stil``: taralı ve çift çizgili duvar boyanır (``stil.duvar_doldur``,
-    K-011). Boyandıysa ölçek normalleştirme atlanır."""
+    K-011). Boyandıysa ölçek normalleştirme atlanır.
+    ``renkli``: ``gri``'nin renkli hâli (RGB). Verilirse aynı homografiyle
+    düzeltilir, renkli dolgu çevresindeki dolguya bölünüp kâğıda çekilir
+    (``renk.renk_uygula``, K-015). Yalnız deney için (``renk_akis_deney``):
+    arayüz fotoğrafta kullanmıyor, gerçek bir planda kapıları bozdu
+    (olcumler §26)."""
     sayfa, hom = fotograftan_sayfa(gri, kose, oranini_koru=oranini_koru)
+    rk = None
+    if renkli is not None and renkli.ndim == 3:
+        rgb = cv2.warpPerspective(
+            np.ascontiguousarray(renkli[..., :3]), hom, sayfa.shape[::-1], flags=cv2.INTER_LINEAR
+        )
+        sayfa, rk = renk_uygula(sayfa, rgb, kagit=float(np.median(sayfa)), acik_koru=False)
     st = None
     if stil:
         sayfa, st = foto_duvar_doldur(sayfa)
@@ -280,12 +293,12 @@ def fotograftan_coz(
 
     s = coz(sayfa)
     if not olcek:
-        return s, sayfa, hom, None, st
+        return s, sayfa, hom, None, st, rk
     o = olcek_karari(sayfa, s, coz)
     if o.carpan == 1.0:
-        return s, sayfa, hom, o, st
+        return s, sayfa, hom, o, st, rk
     sayfa = olcekle(sayfa, o.carpan)
-    return coz(sayfa), sayfa, o.matris @ hom, o, st
+    return coz(sayfa), sayfa, o.matris @ hom, o, st, rk
 
 
 def homografi_uygula(hom: np.ndarray, noktalar: np.ndarray) -> np.ndarray:
