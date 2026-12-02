@@ -131,6 +131,18 @@ def test_foto_oku_exif_yonunu_uygular(tmp_path):
     assert g[:10].mean() > 200  # beyaz kenar artık üstte
 
 
+def test_foto_oku_heic():
+    # Telefon fotoğrafı çoğu zaman HEIC (olcumler §28). Kodla üretilmiş
+    # 64x48 dosya: sol yarı kırmızı, sağ yarı mavi.
+    from pathlib import Path
+
+    pytest.importorskip("pi_heif")
+    g = foto_oku(Path(__file__).parent / "veri" / "kucuk.heic")
+    assert g.shape == (48, 64, 3)
+    assert g[24, 10, 0] > 150 and g[24, 10, 2] < 80
+    assert g[24, 54, 2] > 150 and g[24, 54, 0] < 80
+
+
 def test_onizleme_olcegi_tiklamayi_geri_tasir(foto):
     g, k = onizleme(foto.goruntu, foto.kose, [(100.0, 200.0)])
     assert max(g.shape[:2]) <= 1600 and g.shape[2] == 3

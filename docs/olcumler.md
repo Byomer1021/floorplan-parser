@@ -1978,8 +1978,15 @@ Seçim ve ölçüm aynı 8 fotoğraf, ayrı bir buruşuk test kümesi yok.
   yüzdeliği 79-278 piksel, yani akışın gördüğü sayfa da o kadar bükük.
 
 **HEIC.** Telefon fotoğrafı HEIC kaydediyor. Arayüzün `foto_oku`'su (PIL)
-HEIC açamıyor (denendi, UnidentifiedImageError). Telefondan Space'e HEIC
-dosyası yüklenirse açılmaz. Açık.
+HEIC açamıyordu (denendi, UnidentifiedImageError). Telefondan Space'e HEIC
+dosyası yüklenince açılmazdı. Düzeltme: `arayuz` grubuna pi-heif (yalnız
+çözücü, BSD-3, içindeki libheif LGPL), `arayuz.heif_tanit` onu PIL'e
+tanıtıyor. Gradio yüklenen görüntüyü PIL ile açtığı için arayüz kurulurken
+de çağrılıyor. 224623'ün HEIC'i `foto_oku` ile açıldı, aynı fotoğrafın JPG
+çevirisiyle boyut ve yön aynı, ortalama fark 0.9 gri seviye (JPG
+sıkıştırması). Gradio'nun ön işlemesinden de geçti. Tarayıcı HEIC
+önizlemesini gösteremeyebilir, kâğıt köşeleri sekmesi sunucuda çizildiği
+için görünür. Telefondan denenmedi.
 
 **Sınırlar:** 8 fotoğraf, 2 sayfa, tek masa. Eşikler (katılık 0.85,
 kıvrıklık 6 px, ayrışma 60 px) bu 8 fotoğraftan ve §27'nin 24 düz

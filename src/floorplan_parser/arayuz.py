@@ -7,6 +7,7 @@ olmadan test edilir. Ekrandaki metinler İngilizce (demo ve sunum İngilizce).
 Başlatma: ``uv run --group arayuz python scripts/arayuz.py``
 """
 
+import functools
 import json
 import multiprocessing as mp
 import os
@@ -382,11 +383,27 @@ def json_sozluk(r: Sonuc) -> dict:
     return d
 
 
+@functools.cache
+def heif_tanit() -> bool:
+    """Telefonlar fotoğrafı çoğu zaman HEIC kaydediyor, PIL tek başına
+    açamıyor. pi-heif (yalnız çözücü, ``arayuz`` grubunda) kuruluysa PIL'e
+    tanıtılır. Gradio yüklenen görüntüyü PIL ile açtığı için arayüz
+    kurulurken de çağrılır. Kurulu değilse False."""
+    try:
+        from pi_heif import register_heif_opener
+    except ImportError:
+        return False
+    register_heif_opener()
+    return True
+
+
 def foto_oku(yol: str | Path) -> np.ndarray:
     """Fotoğraf dosyası → RGB. Telefon fotoğrafı çoğu zaman yan kaydedilir
-    ve doğru yönü EXIF etiketinde durur. Yön burada uygulanır."""
+    ve doğru yönü EXIF etiketinde durur. Yön burada uygulanır. HEIC de
+    okunur (``heif_tanit``)."""
     from PIL import Image, ImageOps
 
+    heif_tanit()
     with Image.open(yol) as im:
         return np.asarray(ImageOps.exif_transpose(im).convert("RGB"))
 
@@ -407,6 +424,8 @@ def ornek_foto(tohum: int | None = None) -> np.ndarray:
 def uygulama():
     """Gradio arayüzü (``gr.Blocks``)."""
     import gradio as gr
+
+    heif_tanit()
 
     def kose_ekrani(foto, tarama):
         if foto is None:

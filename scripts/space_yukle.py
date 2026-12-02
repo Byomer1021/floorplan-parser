@@ -35,6 +35,7 @@ PAKETLER = {
     "networkx": "networkx",
     "matplotlib": "matplotlib",
     "pillow": "pillow",
+    "pi-heif": "pi-heif",  # telefonun HEIC fotoğrafı, yalnız çözücü
 }
 
 
