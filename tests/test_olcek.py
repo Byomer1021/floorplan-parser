@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from floorplan_parser.olcek import (
+    ALT_FOTO,
     EN_COK_PIKSEL,
     HEDEF,
     KAPI_REFERANS,
@@ -144,3 +145,21 @@ def test_yeterli_kapi_varsa_yoklanmaz():
 
     o = olcek_karari(g, _Sonuc([KAPI_REFERANS] * 5), coz)
     assert o.carpan == 1.0 and not o.kapiya_gore
+
+
+def test_fotografta_alt_sinir_daha_asagida(monkeypatch):
+    # Fotoğrafta duvar taramadan yüzde 3 ince ölçülüyor (olcumler §27): 0.95
+    # taramada büyütülür, fotoğrafta dokunulmaz. Kapı kararı değişmez.
+    import floorplan_parser.olcek as ol
+
+    monkeypatch.setattr(ol, "kalinlik_kestir", lambda ikili: REFERANS * 0.95)
+    g = _plan(round(REFERANS), 26)
+
+    def coz(sayfa):
+        raise AssertionError("yoklama olmamalı")
+
+    tarama = olcek_karari(g, _Sonuc([KAPI_REFERANS] * 5), coz)
+    foto = olcek_karari(g, _Sonuc([KAPI_REFERANS] * 5), coz, alt=ALT_FOTO)
+    assert tarama.carpan == pytest.approx(HEDEF / 0.95) and foto.carpan == 1.0
+    kapi = olcek_karari(g, _Sonuc([KAPI_REFERANS * 2] * 5), coz, alt=ALT_FOTO)
+    assert kapi.kapiya_gore and kapi.carpan == pytest.approx(HEDEF / 2)

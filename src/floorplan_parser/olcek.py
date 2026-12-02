@@ -51,6 +51,14 @@ NICELIK = 0.75
 KALEM = 9  # bundan ince yapılar kalınlık dağılımına girmez (piksel)
 HEDEF = 1.07  # normalleştirilen sayfanın CVC-FP'ye göre ölçeği
 ALT, UST = 0.97, 1.15  # kestirilen ölçek bu aralıktaysa dokunulmaz
+# Basılıp telefonla çekilen sayfada duvar taramadakinden ince ölçülüyor: 15
+# gerçek fotoğrafta fotoğraf/tarama kestirim oranı ortanca 0.970 (0.950-0.992).
+# Sentetik fotoğrafta bu sapma yok (62 plan, oran ortanca 1.001). Doğru ölçekte
+# basılmış planların yarısı ALT'ın altına düşüp 1.11 kat büyütülüyordu, oda F1
+# o fotoğraflarda 0.62'den 0.53'e iniyordu (olcumler §27). Fotoğrafta duvar
+# kararının alt sınırı bu kadar aşağıda (0.97 x 0.97). Kapı ölçeğinde sapma
+# görülmedi, kapıya göre karar ALT ile kalır.
+ALT_FOTO = 0.94
 EN_AZ, EN_COK = 0.3, 3.0  # çarpan sınırları
 EN_COK_PIKSEL = 36e6  # ölçeklenmiş sayfa en çok (A4 300 dpi'ın 4 katı kadar)
 EN_AZ_ALAN = 0.001  # kalın mürekkep görüntü alanının bundan azıysa kestirim yok
@@ -105,21 +113,22 @@ def kalinlik_kestir(ikili: np.ndarray) -> float | None:
     return None  # en büyük açmadan sonra bile çok alan kalıyor: duvar değil, dolu blok
 
 
-def _carpan(olcek: float, piksel: int) -> float:
+def _carpan(olcek: float, piksel: int, alt: float = ALT) -> float:
     """Kestirilen ölçekten uygulanacak çarpan (ölü bölge ve sınırlar)."""
-    if ALT <= olcek <= UST:
+    if alt <= olcek <= UST:
         return 1.0
     f = float(np.clip(HEDEF / olcek, EN_AZ, EN_COK))
     return min(f, float(np.sqrt(EN_COK_PIKSEL / piksel)))
 
 
-def olcek_belirle(gri: np.ndarray) -> Olcek:
-    """Gri sayfanın duvar kalınlığından ölçek çarpanı."""
+def olcek_belirle(gri: np.ndarray, alt: float = ALT) -> Olcek:
+    """Gri sayfanın duvar kalınlığından ölçek çarpanı. ``alt``: ölü bölgenin
+    alt sınırı (fotoğrafta ``ALT_FOTO``)."""
     t = kalinlik_kestir(delik_doldur(ikile(gri), 4))
     if t is None:
         return Olcek(None, None, 1.0)
     s = t / REFERANS
-    return Olcek(t, s, _carpan(s, gri.size))
+    return Olcek(t, s, _carpan(s, gri.size, alt))
 
 
 def olcekle(gri: np.ndarray, carpan: float) -> np.ndarray:
@@ -151,9 +160,10 @@ def kapiyla_dogrula(o: Olcek, yaricaplar: list[float], piksel: int) -> Olcek:
     return replace(o, kapi=k, carpan=_carpan(k, piksel), kapiya_gore=True)
 
 
-def olcek_karari(gri: np.ndarray, s, coz: Callable) -> Olcek:
+def olcek_karari(gri: np.ndarray, s, coz: Callable, alt: float = ALT) -> Olcek:
     """Sayfanın ölçek çarpanı. ``s``: özgün ölçekteki sonuç (``PlanSonucu``),
-    ``coz``: gri sayfadan ``PlanSonucu`` (yoklama için).
+    ``coz``: gri sayfadan ``PlanSonucu`` (yoklama için). ``alt``: duvar
+    kararında ölü bölgenin alt sınırı (fotoğrafta ``ALT_FOTO``).
 
     Duvar kalınlığı kestirilir, özgün ölçekte bulunan kapılarla sınanır
     (``kapiyla_dogrula``). Özgün ölçekte ``EN_AZ_KAPI``'dan az kapı varsa
@@ -163,7 +173,7 @@ def olcek_karari(gri: np.ndarray, s, coz: Callable) -> Olcek:
     katta 220 piksel, olcumler §21). O zaman akış ``YOKLAMA`` katında bir kez
     daha çalışır, kapılara orada bakılır.
     """
-    o = olcek_belirle(gri)
+    o = olcek_belirle(gri, alt)
     yaricap = [k.yaricap for k in s.kapilar]
     if len(yaricap) < EN_AZ_KAPI:
         y = coz(olcekle(gri, YOKLAMA))

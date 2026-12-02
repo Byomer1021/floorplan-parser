@@ -117,10 +117,18 @@ Masadaki bir planın açılı telefon fotoğrafı, akıştan önce taranmış sa
 | F3 | Işık | kâğıt parlaklığına bölme (flat-field) | `foto` |
 | F4 | İkileme | kâğıttan 50 gri seviye koyu her piksel mürekkep, duvar maskesi Otsu ile kırpılır | `foto` |
 
-Gerçek fotoğrafın cevabı olmadığı için ölçüm sentetik fotoğrafla
-(`foto_benzetim`). 40 derece eğimde kapı F1 0.872, pencere 0.769, oda 0.762
-(taramada 0.892 / 0.838 / 0.783). Gerçek fotoğrafla henüz ölçülmedi.
+Yöntem önce sentetik fotoğrafla ölçüldü (`foto_benzetim`). 40 derece eğimde
+kapı F1 0.872, pencere 0.769, oda 0.762 (taramada 0.892 / 0.838 / 0.783).
 [olcumler §18](docs/olcumler.md)
+
+Gerçek fotoğraf: 5 geliştirme planı A4'e basıldı, her biri masada telefonla
+3 kez çekildi. Kâğıt 15 fotoğrafın hepsinde otomatik bulundu. Kapı F1
+0.832, pencere 0.711, oda 0.704. Aynı planlar basılan görüntüden tarama
+olarak 0.900 / 0.832 / 0.804. Pencere farkı sentetik fotoğrafta görülenden
+büyük. Ölçek katmanı gerçek fotoğrafta duvarı yüzde 3 ince görüp sayfayı
+gereksiz büyütüyordu, fotoğrafta alt sınırı düşürüldü (K-014 ek 3).
+Buruşturulmuş kâğıtla gerçek fotoğraf henüz yok. [olcumler
+§27](docs/olcumler.md)
 
 ### Arayüz
 

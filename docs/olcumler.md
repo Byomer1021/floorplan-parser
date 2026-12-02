@@ -1726,3 +1726,136 @@ sınırsız deneme):
 
 **Sınırlar:** dolgu sentetik ve yalnız oda dolgusu. Gerçek renkli plan
 5 tane, karar görüntüyle. Az doygun koyu ton ve renkli kapı yayı açık.
+
+## §27 Gerçek telefon fotoğrafı (2026-12-02)
+
+Betik `scripts/gercek_foto_deney.py`, sonuç
+`results/gercek_foto/gercek_foto.csv` (düzeltmeden önceki hâli
+`gercek_foto_once.csv`). Fotoğraflar depoda yok, masa ve oda görünüyor.
+
+**Girdi.** `foto_baski.py --internet` ile basılan 8 sayfa: P1-P5 CVC-FP
+geliştirme planları (her alt gruptan bir tane, §18'deki kuralla), P6 renkli
+Commons planı (c02), P7 cumba pencereli daire (c09), P8 eşyalı plan (§21).
+Ömer Can her sayfayı masada telefonla 3 kez çekti, 24 fotoğraf. Fotoğraf
+2268x4032 dikey. Kâğıdın uzun kenarı fotoğrafta 1924-2202 piksel, sayfa
+3508 piksele açılıyor (yaklaşık 1.7 kat büyütme). Kâğıt karenin yüzde
+19-32'si (ortanca 26). Buruşturulmuş kâğıt ve telefondan Space denemesi
+yok.
+
+**Ölçme yolu.**
+
+1. Kâğıt `kagit_bul` ile otomatik. Elle köşe yok.
+2. Fotoğrafın hangi sayfa olduğu düzeltilmiş sayfa basılan 8 PNG ile
+   karşılaştırılarak bulunuyor (küçültülmüş mürekkep maskelerinin örtüşmesi,
+   dört dönüş). 24 fotoğrafın hepsi beklenen sayfaya düştü, her sayfaya 3.
+3. Akış arayüzün varsayılanıyla (`fotograftan_coz`, ölçek ve stil açık).
+4. Cevap sayfaya taşınıyor. Kâğıt köşesinden düzeltilen sayfa basılan PNG
+   ile birebir örtüşmüyor. Yazıcı sayfayı yatayda 0.992, dikeyde 0.996 kat
+   küçültmüş (24 fotoğrafta da aynı). Köşede 25-42 piksel kayma, duvar
+   kalınlığından büyük. Cevap doğrudan taşınınca duvar IoU 0.45-0.60 çıktı.
+   Bu yüzden PNG düzeltilmiş sayfaya ECC ile hizalanıyor (homografi,
+   korelasyon 0.97-1.00) ve cevap o dönüşümle taşınıyor. Hizalama yalnız
+   ölçümde, akış onu görmüyor.
+5. P1-P5 `plan_puani`. P8 öğe öğe (§21'in elle çıkarılmış 6 kapı ve 9
+   pencere merkezi, `baski_bilgi.json` ile sayfaya taşınıyor). P6, P7
+   görüntüyle.
+
+Karşılaştırma için P1-P5'in her biri bir kez de basılan PNG'den tarama
+olarak (arayüzün tarama varsayılanı) ve sentetik fotoğraftan (20 derece
+eğim, kırışıksız ve 4 kırışık, otomatik köşe) aynı akışla çözüldü.
+
+**Kâğıt bulma.** İlk turda 24 fotoğrafın 22'sinde bulundu. Bulunamayan
+ikisi P6. Parlaklık yolu üç P6 fotoğrafında da açık renkli masaya sızıyor
+(bölge çerçeveye değiyor), iş kenar yoluna kalıyor. Kenar yolunda çizimin
+içi kenarla dolu, bileşen yalnız kâğıdın çizimsiz kısmı. Yoğun renkli
+P6'da bu karenin yüzde 9'u (kâğıdın kendisi yüzde 24-27). `kagit_bul` en az
+yüzde 10 istiyordu (eşik 56 bin piksel, bileşen 48 ve 51 bin). Üçüncü P6
+fotoğrafı 59 binle geçmişti. Bileşenin dışbükey zarfı kâğıdın kendisi,
+dörtgen doğru çıkıyordu. Düzeltme (K-010 ek 2): iki yol da yüzde 10 ile
+bulamazsa yüzde 5 ile bir tur daha. Şimdi 24/24, iki fotoğrafta köşeler
+gözle doğru. Eskiden bulunan fotoğraflarda sonuç değişmez, ikinci tur
+yalnız ilk turun boş döndüğü yerde çalışır.
+
+**Ölçek katmanı gerçek fotoğrafta yanlış büyütüyordu.** P1-P5 doğru ölçekte
+basıldı, çarpan 1.0 olmalı. 15 fotoğrafın 7'sinde 1.11-1.13 çıktı. Duvar
+kalınlığından kestirilen ölçek fotoğrafta taramadakinden düşük:
+
+| | n | fotoğraf / tarama kestirim oranı |
+|---|---|---|
+| gerçek fotoğraf (P1-P5) | 15 | ortanca 0.970, 0.950-0.992 |
+| sentetik fotoğraf (geliştirme, dolu duvarlı) | 62 | ortanca 1.001, 0.991-1.026 |
+
+Gerçek fotoğrafta duvar yüzde 3 ince ölçülüyor. Bunun yüzde 0.4-0.8'i
+yazıcının küçültmesi. Gerisinin nedenini ayırmadım (bulanıklık ve eşik
+olabilir). Sentetik benzetimde bu sapma yok. Kestirim ölü bölgenin alt
+sınırının (0.97) hemen altına düşünce sayfa 1.07/0.96 kat büyütülüyor.
+
+Aynı 7 fotoğraf ölçek katmanı kapalıyken:
+
+| 7 fotoğraf | kapı F1 | pencere F1 | oda F1 | kenar F1 |
+|---|---|---|---|---|
+| katman açık (1.11 kat) | 0.763 | 0.629 | 0.527 | 0.071 |
+| katman kapalı | 0.803 | 0.643 | 0.624 | 0.315 |
+
+7 fotoğrafın 6'sında kapalı daha iyi, birinde (P2, 07) biraz kötü.
+
+Düzeltme (K-014 ek 3): fotoğrafta duvar kararının alt sınırı 0.94
+(0.97 x 0.97, `olcek.ALT_FOTO`). Kapı kararı ve tarama yolu değişmedi.
+Seçim bu 15 fotoğraftaki sapmadan, puandan değil. Sentetik fotoğrafta 62
+planın yalnız birinde karar değişiyor (Ic_DE0901, kestirim 0.969):
+kırışıksızda kapı 7→6, pencere 4→2, oda 9→8, 4 kırışıkta kapı 6→7, pencere
+3→4, oda 7→8. Karışık. Tarama yolunda `olcek_karari` eski alt sınırla
+çağrılıyor, testler geçiyor (123).
+
+**Sonuç (P1-P5, toplam F1, duvar toplam IoU):**
+
+| koşul | n | duvar | kapı | pencere | oda | kenar |
+|---|---|---|---|---|---|---|
+| tarama (basılan PNG) | 5 | 0.900 | 0.900 | 0.832 | 0.804 | 0.453 |
+| sentetik fotoğraf, 20 derece | 5 | 0.872 | 0.843 | 0.827 | 0.778 | 0.487 |
+| sentetik fotoğraf, 4 kırışık | 5 | 0.865 | 0.776 | 0.742 | 0.717 | 0.429 |
+| gerçek fotoğraf, düzeltmeden önce | 15 | 0.832 | 0.817 | 0.703 | 0.659 | 0.299 |
+| gerçek fotoğraf | 15 | 0.848 | 0.832 | 0.711 | 0.704 | 0.393 |
+
+Sayfa başına (kapı / pencere / oda doğru):
+
+| sayfa | tarama | fotoğraf 1 | fotoğraf 2 | fotoğraf 3 |
+|---|---|---|---|---|
+| P1 | 10/10/12 | 9/6/9 | 10/11/12 | 10/9/12 |
+| P2 | 7/6/4 | 6/3/4 | 6/5/3 | 6/6/4 |
+| P3 | 11/9/8 | 11/7/9 | 11/9/8 | 6/4/5 |
+| P4 | 9/7/8 | 9/8/8 | 9/6/7 | 9/6/8 |
+| P5 | 8/10/9 | 8/6/8 | 7/7/9 | 7/8/8 |
+
+- Kapı ve oda gerçek fotoğrafta sentetik 20 derecenin biraz altında (kapı
+  0.832 ve 0.843, oda 0.704 ve 0.778). Pencere farkı büyük (0.711 ve
+  0.827). Pencerenin nedenine bakmadım.
+- Aynı sayfanın fotoğrafları arasında fark büyük. P3'ün üçüncü
+  fotoğrafında (16) kapı 6/13, diğer ikisinde 11/13. P5'in ilk
+  fotoğrafında pencere 6/11. Bu fotoğrafların neden kötü olduğuna
+  bakmadım.
+- Süre: P1-P5 fotoğrafı başına 7.5-10 s (bu makinede). Düzeltmeden önce
+  büyütülen fotoğraflarda 18-24 s.
+
+**P8, eşyalı plan (öğe öğe, 3 fotoğraf):** kapı 5/6 (fazla 0, 1, 0),
+pencere 9/9, 8/9, 9/9 (fazla 2, 3, 4). Çarpan 0.65-0.82. Eksik kapı her
+seferinde aynı mı bakmadım.
+
+**P6, renkli plan (görüntüyle):** üç fotoğrafta üç ayrı sonuç. Duvar
+kestirimi üçünde de 0.97-0.98, kapı ölçeği 1.13, 1.73 ve 1.21. Ayrışma
+sınırı 1.25 olduğu için yalnız ikinci fotoğrafta kapıya güveniliyor (çarpan
+0.62). O fotoğrafta sonuç iyi: 8 odanın hepsi, 7 kapı (biri fazla), çift
+kanatlı giriş kapısı pencere sayılıyor (CVC-FP geleneği, §21). Diğer
+ikisinde çarpan 1.0, 19 ve 28 oda: yatak odaları eşya ve dolgu sınırından
+bölünüyor, başlık yazısı duvar sanılıyor. Duvarlar üçünde de doğru. Bu
+planda kapı ölçeği hangi yayların bulunduğuna göre oynuyor, karar sınırın
+iki yanına düşüyor. Açık.
+
+**P7, cumba pencereli daire (görüntüyle):** üç fotoğrafta da çarpan 0.81,
+3 kapı. Duvarlar doğru, 3 kapı doğru. Cumbalı salon oda olarak çıkmıyor
+(cumbanın ince pencere çizgileri kapanmıyor), yemek ve giriş birleşiyor.
+Kısmi, §23'teki tarama sonucuna benzer.
+
+**Sınırlar:** tek telefon, tek masa, tek ışık. Kâğıt düz, buruşturulmuş
+fotoğraf yok. Sayfa başına 3 fotoğraf. ALT_FOTO aynı 15 fotoğraftan
+seçildi, başka fotoğrafla sınanmadı.

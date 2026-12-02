@@ -82,3 +82,22 @@ def test_elle_dikdortgen_secimde_oran_korunur():
     assert not dikdortgen_mi(egik)
     sayfa, _ = duzelt(g, egik, oranini_koru=True)
     assert sayfa.shape == (2480, 3508)
+
+
+def test_kucuk_kagit_bulunur():
+    # Kâğıt bölgesi karenin yüzde 10'undan küçük (olcumler §27).
+    rng = np.random.default_rng(0)
+    g = np.clip(rng.normal(140, 8, (2000, 1200)), 0, 255).astype(np.uint8)
+    gercek = np.array([[420, 820], [800, 840], [790, 1240], [400, 1220]], float)
+    cv2.fillPoly(g, [gercek.astype(np.int32)], 230)
+    cv2.rectangle(g, (470, 900), (720, 1150), 30, 8)
+    assert cv2.contourArea(gercek.astype(np.float32)) / g.size < 0.1
+    kose = kagit_bul(g)
+    assert kose is not None
+    assert kose_hatasi(kose, gercek) < 3
+
+
+def test_kagit_yoksa_none():
+    rng = np.random.default_rng(1)
+    g = np.clip(rng.normal(140, 8, (2000, 1200)), 0, 255).astype(np.uint8)
+    assert kagit_bul(g) is None

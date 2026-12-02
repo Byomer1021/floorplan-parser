@@ -405,6 +405,20 @@ fotoğrafta kâğıt tam yukarıdan çekilmişse elle köşe de dikdörtgen olur
 o zaman A4 oranı yerine fotoğraftaki oran kullanılır. Bu durumda kâğıt
 zaten fotoğrafta düz duruyor.
 
+**Ek 2 (2026-12-02, gerçek fotoğraf, [olcumler §27](olcumler.md)):** basılan
+8 sayfanın 24 gerçek fotoğrafında kâğıt 22'sinde bulundu. Bulunamayan ikisi
+yoğun renkli plan. Parlaklık yolu açık renkli masaya sızıyor, kenar yolunda
+ise çizimin içi kenarla dolu ve bileşen yalnız kâğıdın çizimsiz kısmı
+(karenin yüzde 9'u, kâğıt yüzde 24-27). Bileşen için en az yüzde 10
+isteniyordu. Şimdi iki yol da yüzde 10 ile bulamazsa yüzde 5 ile bir tur
+daha (`kagit_bul`). 24/24. İlk turda bulunan fotoğrafta sonuç birebir aynı.
+Bedeli: kâğıt gerçekten yokken yüzde 5-10 boyunda yanlış bir bileşen dörtgen
+diye dönebilir. Arayüz bulunan dörtgeni gösteriyor, kullanıcı köşeleri
+elle seçebilir.
+
+Gerçek fotoğrafla ölçüm yapıldı (açık maddelerin ilki). Buruşturulmuş kâğıt
+hâlâ ölçülmedi.
+
 ## K-011: Duvar stili: taralı ve çift çizgi önce boyanır, geçerli (2026-11-25, 2026-11-29)
 
 Hocanın masaya koyacağı planın stili bilinmiyor. Şimdilik dolu (içi siyah)
@@ -714,6 +728,31 @@ Kalan: çift kanatlı kapı. CVC-FP'de boşluktaki iki çeyrek yay çift kanatl�
 pencere (K-008, pencere ikinci tur), bu planda kapı. Çizimden ayırt
 edilemiyor, planın geleneğine bağlı. Hocanın planında hangisi olduğu
 bilinmiyor.
+
+**Ek 3 (2026-12-02, gerçek fotoğraf, [olcumler §27](olcumler.md)).** Doğru
+ölçekte basılmış 5 CVC-FP planının 15 gerçek fotoğrafının 7'sinde katman
+sayfayı 1.11-1.13 kat büyüttü. Duvar kalınlığı gerçek fotoğrafta
+taramadakinden ince ölçülüyor: kestirim oranı ortanca 0.970 (0.950-0.992).
+Bunun yüzde 0.4-0.8'i yazıcının küçültmesi. Sentetik fotoğrafta bu sapma yok
+(62 plan, ortanca 1.001), o yüzden önceki ölçümler görmedi. Kestirim ölü
+bölgenin alt sınırının (0.97) hemen altına düşüyordu. O 7 fotoğrafta katman
+kapalıyken oda F1 0.527'den 0.624'e, kenar 0.071'den 0.315'e, kapı 0.763'ten
+0.803'e çıkıyor.
+
+Karar: fotoğrafta duvar kararının alt sınırı `ALT_FOTO` = 0.94 (0.97 x
+0.97). `fotograftan_coz` `olcek_karari(..., alt=ALT_FOTO)` çağırıyor. Kapı
+kararı ve tarama yolu değişmedi. Sınır ölçülen sapmadan seçildi, puan
+taranarak değil. 15 fotoğrafta toplam oda F1 0.659'dan 0.704'e, kenar
+0.299'dan 0.393'e. Sentetik fotoğrafta 62 planın yalnız birinde karar
+değişiyor, sonuç karışık (kırışıksızda biraz kötü, kırışıklıda biraz iyi).
+
+Kalan risk: gerçekten yüzde 3-6 küçük basılmış bir planın fotoğrafı artık
+büyütülmüyor. Sınır aynı 15 fotoğraftan, başka telefonla sınanmadı.
+
+Açık (P6, renkli plan): duvar ve kapı ölçeği 1.13-1.73 arasında ayrışıyor,
+ayrışma sınırı 1.25. Üç fotoğrafın birinde kapıya güvenilip (0.62) sonuç
+iyi, ikisinde duvar kalıyor ve oda sayısı 19 ve 28. Karar hangi yayların
+bulunduğuna bağlı.
 
 ## K-015: Renkli plan: koyu renkli dolgu taramada kâğıda çekilir, geçerli (2026-11-30)
 

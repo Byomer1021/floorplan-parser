@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from floorplan_parser.akis import PlanSonucu, plani_coz
-from floorplan_parser.olcek import Olcek, olcek_karari, olcekle
+from floorplan_parser.olcek import ALT_FOTO, Olcek, olcek_karari, olcekle
 from floorplan_parser.renk import Renk, renk_uygula
 from floorplan_parser.stil import Stil, foto_duvar_doldur
 
@@ -60,13 +60,13 @@ def _kenarla_kapali_bolge(kucuk: np.ndarray) -> np.ndarray:
     return cv2.morphologyEx(bolge.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
 
 
-def _en_buyuk_ic_bilesen(maske: np.ndarray) -> np.ndarray | None:
-    """Çerçeveye değmeyen, görüntünün en az %10'u olan en büyük bileşen.
-    Kâğıdın dört köşesi fotoğrafın içinde varsayılıyor. Çerçeveye değen bileşen
-    masaya sızmıştır."""
+def _en_buyuk_ic_bilesen(maske: np.ndarray, en_az: float = 0.1) -> np.ndarray | None:
+    """Çerçeveye değmeyen, görüntünün en az ``en_az`` kadarı olan en büyük
+    bileşen. Kâğıdın dört köşesi fotoğrafın içinde varsayılıyor. Çerçeveye
+    değen bileşen masaya sızmıştır."""
     n, etiket, istat, _ = cv2.connectedComponentsWithStats(maske, connectivity=4)
     h, w = maske.shape
-    en_iyi, en_iyi_alan = None, 0.1 * maske.size
+    en_iyi, en_iyi_alan = None, en_az * maske.size
     for i in range(1, n):
         x, y, gen, yuk, alan = istat[i]
         if x == 0 or y == 0 or x + gen == w or y + yuk == h:
@@ -83,15 +83,24 @@ def kagit_bul(gri: np.ndarray) -> np.ndarray | None:
     olmazsa kenar), en büyük bileşenin dışbükey zarfından dörtgen. Köşeler,
     her kenara yakın kontur noktalarına uydurulan doğruların kesişimiyle, sonra
     tam çözünürlükte iyileştirilir.
+
+    Bileşen önce görüntünün en az yüzde 10'u olarak aranır. İki yol da
+    bulamazsa yüzde 5 ile bir kez daha. Kenar yolunda çizimin içi kenarla
+    dolu, bileşen kâğıdın çizimsiz kısmı: yoğun renkli bir planın gerçek
+    fotoğrafında kâğıt karenin yüzde 24-27'siyken bileşen yüzde 9'du
+    (olcumler §27). İkinci tur yalnız ilk turun boş döndüğü fotoğrafı
+    etkiler.
     """
     h, w = gri.shape
     k = _KUCUK / max(h, w)
     kucuk = cv2.resize(gri, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
     kucuk = cv2.GaussianBlur(kucuk, (0, 0), 2)
-    for bolge in (_parlak_bolge, _kenarla_kapali_bolge):
-        kose = _dortgen(_en_buyuk_ic_bilesen(bolge(kucuk)))
-        if kose is not None:
-            return _kose_iyilestir(gri, kose / k)
+    maskeler = [bolge(kucuk) for bolge in (_parlak_bolge, _kenarla_kapali_bolge)]
+    for en_az in (0.1, 0.05):
+        for m in maskeler:
+            kose = _dortgen(_en_buyuk_ic_bilesen(m, en_az))
+            if kose is not None:
+                return _kose_iyilestir(gri, kose / k)
     return None
 
 
@@ -294,7 +303,7 @@ def fotograftan_coz(
     s = coz(sayfa)
     if not olcek:
         return s, sayfa, hom, None, st, rk
-    o = olcek_karari(sayfa, s, coz)
+    o = olcek_karari(sayfa, s, coz, alt=ALT_FOTO)
     if o.carpan == 1.0:
         return s, sayfa, hom, o, st, rk
     sayfa = olcekle(sayfa, o.carpan)
