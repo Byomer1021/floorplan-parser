@@ -183,3 +183,18 @@ def test_zamanli_coz_sure_asiminda_durur():
 def test_zamanli_coz_hatayi_tasir():
     with pytest.raises(ValueError, match="corners"):
         zamanli_coz(np.full((600, 800), 120, np.uint8), sure=180)
+
+
+def test_olcek_metni_kararla_tutarli():
+    # Kapıya her planda bakılıyor: kapı ölçeği dolu olması duvarın büyütme
+    # önerdiği anlamına gelmiyor.
+    from dataclasses import replace
+
+    from floorplan_parser.olcek import Olcek
+
+    r = coz(_sayfa(), tarama=True)
+    uyusan = ozet(replace(r, olcek=Olcek(44.0, 1.0, 1.0, kapi=1.0)))
+    assert "agree, within range" in uyusan and "suggested" not in uyusan
+    ayrisan = ozet(replace(r, olcek=Olcek(18.0, 0.41, 1.0, kapi=1.0, kapiya_gore=True)))
+    assert "suggested rescaling" in ayrisan
+    assert "within range" in ozet(replace(r, olcek=Olcek(44.0, 1.0, 1.0)))

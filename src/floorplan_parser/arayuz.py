@@ -328,10 +328,15 @@ def ozet(r: Sonuc) -> str:
             )
         elif o.carpan != 1.0:
             metin += f" Scale: walls {o.kalinlik:.0f} px, page rescaled ×{o.carpan:.2f}."
-        elif o.kapi is not None:
+        elif o.kapiya_gore:
             metin += (
                 f" Scale: walls {o.kalinlik:.0f} px suggested rescaling, but door sizes "
                 "match the expected scale, not rescaled."
+            )
+        elif o.kapi is not None:
+            metin += (
+                f" Scale: walls {o.kalinlik:.0f} px and door sizes agree, within range,"
+                " not rescaled."
             )
         else:
             metin += f" Scale: walls {o.kalinlik:.0f} px, within range, not rescaled."
