@@ -1859,3 +1859,128 @@ Kısmi, §23'teki tarama sonucuna benzer.
 **Sınırlar:** tek telefon, tek masa, tek ışık. Kâğıt düz, buruşturulmuş
 fotoğraf yok. Sayfa başına 3 fotoğraf. ALT_FOTO aynı 15 fotoğraftan
 seçildi, başka fotoğrafla sınanmadı.
+
+## §28 Buruşuk ve katlanmış kâğıt, gerçek fotoğraf (2026-12-02)
+
+Betik `scripts/gercek_foto_deney.py`, yeni seçenekler `--kimlik`, `--esnek`,
+`--referanssiz`, `--cikti`, `--kose-ayrisma`. Sonuç
+`results/gercek_foto/gercek_foto_burusuk.csv` (son hâl). Eski `kagit_bul` ile
+`gercek_foto_burusuk_once.csv`, ayrışma eşiği 15 ile
+`gercek_foto_burusuk_e15.csv`. Fotoğraflar depoda yok.
+
+**Girdi.** Ömer Can P1 ve P8 sayfalarını buruşturup açtı ve §27'deki masada
+telefonla çekti. 8 fotoğraf. Telefon HEIC kaydediyor, ölçüm için JPG'ye
+çevrildi (pillow-heif, kalite 95, depo dışında). 2268x4032.
+
+| fotoğraf | sayfa | kâğıt |
+|---|---|---|
+| 224623, 224630 | P1 | buruşuk |
+| 224640 | P1 | buruşuk, karenin üstünde ikinci bir buruşuk kâğıt |
+| 224655, 224658 | P8 | buruşuk |
+| 224703, 224710, 224719 | P8 | ortadan katlanmış, üst ve alt kenar katta bükük |
+
+**Ölçme yolu, §27'den iki fark.**
+
+1. Kimlik elle. Mürekkep örtüşmesi katlanmış P8'leri önce P6, köşeler
+   düzelince P1 sandı (örtüşme 0.08-0.10). Sayfanın altındaki etiket (P1
+   IIa_AP3401, P8 esyali) fotoğrafta okunuyor.
+2. Cevap homografiye ek olarak optik akışla taşınıyor (`--esnek`). Buruşuk
+   kâğıt tek düzlem değil, ECC homografisi sayfayı ancak kısmen hizalıyor.
+   Kalan yerel kayma 0.25 küçültülmüş, bulanık mürekkep görüntülerinde DIS
+   akışıyla bulunuyor ve akış yumuşatılıyor. Korelasyon homografiyle
+   0.39-0.78, akışla 0.93-0.97. Akışın 95. yüzdeliği 79-278 piksel (300 dpi
+   sayfada 7-24 mm). Akışsız ilk ölçümde buruşuk P1'in iki fotoğrafında kapı
+   3/12 ve 0/12, duvar IoU 0.31 ve 0.27 çıkmıştı. Akışla aynı çıktı 9/12 ve
+   7/12, duvar 0.69 ve 0.69. Fark ölçüm hatasıydı. Akış yalnız ölçümde.
+
+**Kâğıt bulma.** Eski `kagit_bul` 8 fotoğrafın birinde kâğıdı bulamadı
+(224623, kenar yolunda kâğıt kenarı boşluklu). Birinde masanın açık bir
+şeridini kâğıda kattı (224658, Otsu bileşeni L biçimli). Katlanmış üçünde ve
+224655'te sol üst köşe 220-360 piksel aşağıdaydı. Bu dördünde kâğıt bölgesi
+doğruydu, hata dörtgendeydi. `_dortgen` her kenara, kenara 3 pikselden yakın
+kontur noktalarıyla doğru uyduruyor. Bükük kenarda bu noktalar kenarın
+yalnız bir yarısından geliyor. Doğru o yarının eğimine gidiyor ve köşe
+kesişimle aşağı kayıyor. Küçük görüntüde zarf köşesiyle doğru kesişimi
+arasındaki fark düz 24 fotoğrafta en çok 3.3 piksel, bu dördünde 50-89.
+
+Düzeltme (K-010 ek 3):
+
+- Katılık süzgeci. Dolu dış kontur / dışbükey zarf düz kâğıtta 0.987-0.995,
+  buruşukta 0.886-0.964, masaya sızmış Otsu bileşeninde 0.787. Eşik 0.85.
+- Yerel köşe. Her köşe köşeye yakın iki kenar parçasından da bulunuyor.
+  Komşu kenar kıvrıksa ve iki köşe 60 pikselden çok ayrışıyorsa yerel olan
+  alınıyor. Kıvrıklık: kenar noktalarının bütün kenar doğrusuna dik
+  uzaklığının 80. yüzdeliği (düz gerçek fotoğrafta en çok 3.3, bükük kenarda
+  9-20, eşik 6) ya da örneklerin yarısından çoğunda basamak olmaması.
+- Kalın kenarla son tur (Canny kalınlaştırma 9x9, bileşen 2 piksel geri
+  büyütülüyor).
+
+Şimdi 8 fotoğrafın 8'inde kâğıt bulunuyor, köşeler gözle kâğıdın
+köşesinde. Düz 24 gerçek fotoğrafta köşeler eski kodla bit bit aynı.
+Geliştirme bölümünün 86 planının §18'deki 5 koşulla sentetik fotoğrafında
+(430 fotoğraf) ve arayüzün 10 örnek evinde de aynı. Yalnız ayrışma eşiğiyle
+ilk denemede bir sentetik fotoğrafta (IIa_SR1102, 20 derece) arka plandaki
+ışık bandı yerel parçayı çekmiş, düz kenarda köşe 62 piksel kaymıştı.
+Kıvrıklık koşulu bunun için.
+
+**Ayrışma eşiği: 15 mi 60 mı.** 15'te hafif buruşuk P1'in köşeleri de yerel
+yönteme geçiyor.
+
+| | P1 kapı F1 | P1 pencere F1 | P1 oda F1 | P1 duvar IoU | P8 kapı | P8 pencere |
+|---|---|---|---|---|---|---|
+| eşik 15 | 0.677 | 0.419 | 0.776 | 0.570 | 16/30 +18 | 36/45 +101 |
+| eşik 60 | 0.758 | 0.610 | 0.829 | 0.644 | 12/30 +21 | 36/45 +152 |
+
+P1'de seçimin değiştiği iki fotoğrafın ikisinde de 60 iyi (kapı 7→9 ve
+6→7, pencere 3→6 ve 6→9, duvar 0.56→0.69 ve 0.57→0.69). P8'de 15 iyi
+görünüyor ama farkın çoğu ölçek kararından. 224655'te köşelerden biri 18
+piksel değişince çarpan 0.85'ten 1.43'e atlıyor, kapı 4/6'dan 1/6'ya
+iniyor. P8'in ölçek kararı köşeye bu kadar duyarlıyken bu fark eşiği
+ayırt etmiyor. 60 seçildi, hafif buruşuk kâğıtta eski yöntem kalıyor.
+Seçim ve ölçüm aynı 8 fotoğraf, ayrı bir buruşuk test kümesi yok.
+
+**Sonuç, P1 (kapı / pencere / oda doğru, 12'şer, + fazla, sonra duvar IoU):**
+
+| fotoğraf | eski kod | son hâl |
+|---|---|---|
+| 224623 | kâğıt yok | 9 +2 / 10 +7 / 12 +4, 0.57 |
+| 224630 | 9 +1 / 6 +10 / 11 +2, 0.69 | aynı |
+| 224640 | 7 +2 / 9 +4 / 11 +6, 0.69 | aynı |
+
+| P1 | n | kapı F1 | pencere F1 | oda F1 | duvar IoU |
+|---|---|---|---|---|---|
+| düz fotoğraf (§27, homografiyle) | 3 | 0.853 | 0.765 | 0.892 | 0.830 |
+| buruşuk, son hâl (akışla) | 3 | 0.758 | 0.610 | 0.829 | 0.644 |
+
+**Sonuç, P8 (öğe öğe, kapı /6 ve pencere /9, + fazla):**
+
+| fotoğraf | eski kod | son hâl | çarpan | süre |
+|---|---|---|---|---|
+| 224655 buruşuk | 0 +2 / 7 +26 | 1 +3 / 6 +51 | 1.43 | 118 s |
+| 224658 buruşuk | kâğıt yanlış | 2 +6 / 9 +30 | 1.00 | 28 s |
+| 224703 katlanmış | 1 +3 / 7 +9 | 3 +5 / 8 +39 | 1.00 | 28 s |
+| 224710 katlanmış | 0 +2 / 3 +16 | 3 +4 / 7 +15 | 0.88 | 42 s |
+| 224719 katlanmış | 0 +5 / 6 +28 | 3 +3 / 6 +17 | 0.86 | 47 s |
+| düz, §27 (3 fotoğraf) | | 5/6, 8-9/9, fazla 0-4 | 0.65-0.82 | 13-21 s |
+
+- Buruşuk P1 düz fotoğrafın altında ama kullanılır. Oda 11-12/12, kapı
+  7-9/12. Duvar IoU'nun bir kısmı ölçümden olabilir: akışla hizalama bile
+  ince duvarda birkaç piksel kayıyor. Düz fotoğrafları akışla ölçmedim,
+  karşılaştırma tam aynı terazide değil.
+- P8 kötü. Kapı 1-3/6 (düzde 5/6), fazla pencere 15-51 (düzde 2-4). İki
+  neden görünüyor. Birincisi ölçek: düz P8'de çarpanı kapı yarıçapı
+  belirliyor (0.65-0.82). Buruşukta kapı yayları kırışıkla bölünüyor, kapı
+  ölçeği bulunamıyor ya da değişiyor, çarpan 0.86-1.43. İkincisi kırışık
+  izleri: ince koyu çizgiler duvar yanında pencere sayılıyor. Katlanmış
+  sayfada bükük kenar içeri girdiği için düzeltilmiş sayfanın üstünde bir
+  masa şeridi kalıyor, orada da kapı ve pencere çıkıyor. Üçü de açık.
+- Kâğıdın içindeki bükülme tek homografiyle düzelmiyor. Akışın 95.
+  yüzdeliği 79-278 piksel, yani akışın gördüğü sayfa da o kadar bükük.
+
+**HEIC.** Telefon fotoğrafı HEIC kaydediyor. Arayüzün `foto_oku`'su (PIL)
+HEIC açamıyor (denendi, UnidentifiedImageError). Telefondan Space'e HEIC
+dosyası yüklenirse açılmaz. Açık.
+
+**Sınırlar:** 8 fotoğraf, 2 sayfa, tek masa. Eşikler (katılık 0.85,
+kıvrıklık 6 px, ayrışma 60 px) bu 8 fotoğraftan ve §27'nin 24 düz
+fotoğrafından seçildi.

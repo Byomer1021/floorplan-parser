@@ -127,8 +127,15 @@ Gerçek fotoğraf: 5 geliştirme planı A4'e basıldı, her biri masada telefonl
 olarak 0.900 / 0.832 / 0.804. Pencere farkı sentetik fotoğrafta görülenden
 büyük. Ölçek katmanı gerçek fotoğrafta duvarı yüzde 3 ince görüp sayfayı
 gereksiz büyütüyordu, fotoğrafta alt sınırı düşürüldü (K-014 ek 3).
-Buruşturulmuş kâğıtla gerçek fotoğraf henüz yok. [olcumler
-§27](docs/olcumler.md)
+[olcumler §27](docs/olcumler.md)
+
+Buruşturulup açılmış kâğıt (8 fotoğraf, 2 plan): katlanmış kâğıtta bükük
+kenar köşeyi kaydırıyordu, köşe artık kıvrık kenarda köşeye yakın kenar
+parçasından bulunuyor (K-010 ek 3). Kâğıt 8 fotoğrafın hepsinde bulunuyor.
+Buruşuk P1'de kapı F1 0.758, pencere 0.610, oda 0.829 (aynı planın düz
+fotoğrafında 0.853 / 0.765 / 0.892). Eşyalı planda sonuç kötü: kırışık
+izleri pencere sayılıyor, ölçek kararı kayıyor. Açık.
+[olcumler §28](docs/olcumler.md)
 
 ### Arayüz
 

@@ -419,6 +419,37 @@ elle seçebilir.
 Gerçek fotoğrafla ölçüm yapıldı (açık maddelerin ilki). Buruşturulmuş kâğıt
 hâlâ ölçülmedi.
 
+**Ek 3 (2026-12-02, buruşuk ve katlanmış kâğıt, [olcumler §28](olcumler.md)):**
+8 fotoğraf (P1 buruşuk 3, P8 buruşuk 2, P8 ortadan katlanmış 3). Eski
+`kagit_bul` birinde kâğıdı bulamadı, birinde masanın açık bir şeridini kâğıda
+kattı, katlanmış üçünde bir köşeyi 280-360 piksel kaydırdı. Kâğıt bölgesi
+katlanmış fotoğraflarda doğruydu. Hata köşedeydi: katta bükülen kenara
+bütün kenar boyunca doğru uyduruluyor, doğru kenarın yarısına oturup köşeyi
+aşağı çekiyordu. Üç ek, hepsi klasik:
+
+1. Bileşenin katılığı (dolu dış kontur / dışbükey zarf) 0.85 altındaysa aday
+   atlanır. Düz kâğıtta 0.987-0.995, buruşukta 0.886-0.964, masaya sızmış
+   Otsu bileşeninde 0.787.
+2. Her köşe ayrıca köşeye yakın iki kenar parçasından (kenar uzunluğunun
+   yüzde 3-20'si) bulunur. Yerel köşe iki koşul birlikte tutarsa alınır.
+   Komşu kenarlardan biri kıvrık olmalı (kenar noktalarının bütün kenar
+   doğrusundan sapması 6 pikselden büyük, ya da örneklerin yarısından
+   çoğunda basamak yok). İki köşe de 60 pikselden çok ayrışmalı. Düz
+   kâğıtta sapma en çok 3.3 piksel, ayrışma en çok 6.9 piksel.
+3. Hiçbir aday yoksa kenar yolu kalın kenarla (9x9) bir kez daha denenir.
+
+Düz 24 gerçek fotoğrafta, geliştirme planlarının 430 sentetik
+fotoğrafında ve arayüzün 10 örnek evinde köşeler eski kodla birebir aynı. Eşik 15 ile 60 arasında seçim zor oldu, iki eşiğin sonucu
+§28'de. 60, hafif buruşuk kâğıtta eski yöntemi bırakıyor ve yalnız bariz
+kaymayı düzeltiyor. Kıvrıklık koşulu sonradan eklendi: yalnız ayrışma
+eşiğiyle bir sentetik fotoğrafta arka plandaki ışık bandı yerel parçayı
+çekti ve düz kenarda köşe 62 piksel kaydı.
+
+Kenar yolunda bilinen bir tuhaflık bırakıldı. Çerçeveye hiç kenar değmezse
+kenar piksellerinin kendisi de bölgeye katılıyor. Gerçek fotoğrafta
+çerçevede hep kenar var. Düzeltmek 9 sentetik fotoğrafta köşeyi 0.2-0.6
+piksel oynatıyordu, çalışan yolu değiştirmemek için dokunulmadı.
+
 ## K-011: Duvar stili: taralı ve çift çizgi önce boyanır, geçerli (2026-11-25, 2026-11-29)
 
 Hocanın masaya koyacağı planın stili bilinmiyor. Şimdilik dolu (içi siyah)

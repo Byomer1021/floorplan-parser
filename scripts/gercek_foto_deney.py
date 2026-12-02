@@ -41,7 +41,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 from esyali_deney import KAPI, PENCERE
+from scipy.ndimage import map_coordinates
 
+import floorplan_parser.foto as foto_modul
 from floorplan_parser.arayuz import Sonuc, coz, foto_oku, gri_yap, sonuc_goruntusu
 from floorplan_parser.cvcfp import maske, ornekler, yukle
 from floorplan_parser.degerlendirme import plan_puani
@@ -109,6 +111,43 @@ def hizala(sayfa: np.ndarray, sablon: np.ndarray) -> tuple[np.ndarray, float, fl
     kose = np.array([[0, 0], [gen, 0], [gen, yuk], [0, yuk]], np.float64)
     kayma = np.linalg.norm(homografi_uygula(h, kose) - kose, axis=1).max()
     return h, float(cc), float(kayma)
+
+
+def _ncc(a: np.ndarray, b: np.ndarray) -> float:
+    a, b = a - a.mean(), b - b.mean()
+    return float((a * b).sum() / max(np.sqrt((a * a).sum() * (b * b).sum()), 1e-9))
+
+
+def esnek_hizala(sayfa: np.ndarray, sablon: np.ndarray, h: np.ndarray):
+    """Homografiden sonra kalan yerel kayma (buruşuk kâğıt tek düzlem değil).
+    Homografiyle sayfaya taşınmış şablondan sayfaya DIS optik akışı, küçültülmüş
+    ve bulanık mürekkep görüntülerinde. Akış yumuşatılır (boş kâğıtta akış
+    komşudan gelir). Dönüş: (nokta taşıyıcı, homografi korelasyonu, akışlı
+    korelasyon, akışın 95. yüzdelik büyüklüğü px). Yalnız ölçüm için."""
+    k = HIZA_K
+    yuk, gen = sayfa.shape
+    bw = cv2.warpPerspective(sablon, h, (gen, yuk), borderValue=255)
+    a = cv2.resize(sayfa, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    b = cv2.resize(bw, a.shape[::-1], interpolation=cv2.INTER_AREA)
+    a = cv2.GaussianBlur(255 - a, (0, 0), 2)
+    b = cv2.GaussianBlur(255 - b, (0, 0), 2)
+    dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    akis = dis.calc(b, a, None)
+    akis = cv2.GaussianBlur(akis, (0, 0), 6)
+    ys, xs = np.mgrid[0 : a.shape[0], 0 : a.shape[1]].astype(np.float32)
+    a_geri = cv2.remap(a, xs + akis[..., 0], ys + akis[..., 1], cv2.INTER_LINEAR)
+    cc_h = _ncc(a.astype(np.float32), b.astype(np.float32))
+    cc_a = _ncc(a_geri.astype(np.float32), b.astype(np.float32))
+    buyukluk = float(np.percentile(np.linalg.norm(akis, axis=2), 95) / k)
+
+    def tasi(p: np.ndarray) -> np.ndarray:
+        q = homografi_uygula(h, p)
+        yx = [q[:, 1] * k, q[:, 0] * k]
+        dx = map_coordinates(akis[..., 0], yx, order=1, mode="nearest")
+        dy = map_coordinates(akis[..., 1], yx, order=1, mode="nearest")
+        return q + np.column_stack([dx, dy]) / k
+
+    return tasi, cc_h, cc_a, buyukluk
 
 
 def merkezler(liste) -> list[np.ndarray]:
@@ -198,9 +237,31 @@ def main() -> None:
     ap.add_argument("foto")
     ap.add_argument("baski")
     ap.add_argument("--gorsel", default="")
+    ap.add_argument("--cikti", default="gercek_foto.csv", help="results/gercek_foto altında")
+    ap.add_argument(
+        "--referanssiz", action="store_true", help="tarama ve sentetik satırlarını atla"
+    )
+    ap.add_argument("--adaylar", default="", help="kimlikte yalnız bu sayfalar, örn. P1,P8")
+    ap.add_argument(
+        "--kimlik",
+        default="",
+        help="elle kimlik, örn. 224623=P1,224703=P8 (dosya adında geçen parça=sayfa)",
+    )
+    ap.add_argument(
+        "--esnek", action="store_true", help="cevabı homografi + optik akışla taşı (buruşuk)"
+    )
+    ap.add_argument(
+        "--kose-ayrisma", type=float, default=None, help="foto._KOSE_AYRISMA deneme değeri"
+    )
     a = ap.parse_args()
+    if a.kose_ayrisma is not None:
+        foto_modul._KOSE_AYRISMA = a.kose_ayrisma
     baski = Path(a.baski)
     bilgi = json.loads((baski / "baski_bilgi.json").read_text(encoding="utf-8"))
+    adaylar = set(a.adaylar.split(",")) if a.adaylar else set(bilgi)
+    # Buruşuk sayfada mürekkep örtüşmesi şaşabiliyor. Sayfanın altındaki
+    # etiket (P1 IIa_AP3401, P8 esyali) fotoğrafta okunuyor, kimlik elle.
+    elle_kimlik = dict(p.split("=") for p in a.kimlik.split(",")) if a.kimlik else {}
     pngler, sablonlar = {}, {}
     for ad in bilgi:
         pngler[ad] = np.asarray(foto_oku(next(baski.glob(f"{ad}_*.png"))))
@@ -220,14 +281,27 @@ def main() -> None:
             continue
         kenar = np.linalg.norm(np.roll(kose, -1, 0) - kose, axis=1)
         sayfa, _ = fotograftan_sayfa(gri, kose)
-        ad, r, ortusme = kimlik(sayfa, sablonlar)
+        elle = [s for p, s in elle_kimlik.items() if p in yol.stem]
+        bu = set(elle) if elle else adaylar
+        ad, r, ortusme = kimlik(sayfa, {k: v for k, v in sablonlar.items() if k in bu})
         sablon = np.ascontiguousarray(np.rot90(sablonlar[ad], r))
-        h_hiza, cc, kayma = hizala(sayfa, sablon)
+        try:
+            h_hiza, cc, kayma = hizala(sayfa, sablon)
+        except cv2.error:
+            # Kâğıt yanlış bulunduysa sayfa şablona benzemiyor, ECC yakınsamıyor.
+            satirlar.append({**satir, "kagit": 1, "sayfa": ad, "hiza_cc": "yakinsamadi"})
+            print(yol.name, ad, "hizalama yakınsamadı (kâğıt yanlış?)", flush=True)
+            continue
+        if a.esnek:
+            sayfaya, cc_h, cc_a, akis_px = esnek_hizala(sayfa, sablon, h_hiza)
+            satir |= {"cc_homografi": round(cc_h, 3), "cc_akis": round(cc_a, 3)}
+            satir |= {"akis_p95_px": round(akis_px, 1)}
+        else:
+            sayfaya = lambda p, h=h_hiza: homografi_uygula(h, p)
         t0 = time.perf_counter()
         s, duz, _, o, st, _ = fotograftan_coz(gri, kose, olcek=True, stil=True)
         sure = round(time.perf_counter() - t0, 2)
         m = o.matris if o is not None else np.eye(3)
-        donusum = m @ h_hiza
         satir |= {
             "kagit": 1,
             "kagit_uzun_kenar": round(float(kenar.max())),
@@ -243,8 +317,8 @@ def main() -> None:
         }
         h_png, w_png = sablonlar[ad].shape
 
-        def tasi(p, r=r, w=w_png, h=h_png, d=donusum):
-            return homografi_uygula(d, dondur(np.asarray(p, float).reshape(-1, 2), r, w, h))
+        def tasi(p, r=r, w=w_png, h=h_png, m=m, f=sayfaya):
+            return homografi_uygula(m, f(dondur(np.asarray(p, float).reshape(-1, 2), r, w, h)))
 
         b = bilgi[ad]
         if b["kaynak"] == "cvc-fp":
@@ -288,14 +362,14 @@ def main() -> None:
             g = sonuc_goruntusu(Sonuc(duz, s, kose, "auto", sure, o, st))
             cv2.imwrite(str(gorsel / f"{yol.stem}_{ad}.jpg"), cv2.cvtColor(g, cv2.COLOR_RGB2BGR))
     for ad, b in bilgi.items():
-        if b["kaynak"] == "cvc-fp":
+        if b["kaynak"] == "cvc-fp" and not a.referanssiz:
             satirlar += referans(ad, pngler[ad], cvc[b["ad"]])
     SONUC.mkdir(parents=True, exist_ok=True)
-    with (SONUC / "gercek_foto.csv").open("w", newline="", encoding="utf-8") as f:
+    with (SONUC / a.cikti).open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for s in satirlar for k in s)))
         w.writeheader()
         w.writerows(satirlar)
-    print("->", SONUC / "gercek_foto.csv")
+    print("->", SONUC / a.cikti)
 
 
 if __name__ == "__main__":

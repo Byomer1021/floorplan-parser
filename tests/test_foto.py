@@ -97,6 +97,55 @@ def test_kucuk_kagit_bulunur():
     assert kose_hatasi(kose, gercek) < 3
 
 
+def _zemin(tohum: int) -> np.ndarray:
+    rng = np.random.default_rng(tohum)
+    return np.clip(rng.normal(140, 8, (2000, 1500)), 0, 255).astype(np.uint8)
+
+
+def _katlanmis() -> tuple[np.ndarray, np.ndarray]:
+    # Ortadan katlanıp açılmış kâğıt: üst ve alt kenar katta bükük, kenar düz
+    # değil (olcumler §28).
+    g = _zemin(2)
+    gercek = np.array([[200, 500], [1300, 480], [1320, 1300], [180, 1280]], float)
+    kat_ust, kat_alt = [750, 650], [760, 1350]
+    cokgen = np.array([gercek[0], kat_ust, gercek[1], gercek[2], kat_alt, gercek[3]])
+    cv2.fillPoly(g, [cokgen.astype(np.int32)], 230)
+    cv2.rectangle(g, (350, 750), (1150, 1150), 30, 12)
+    return g, gercek
+
+
+def test_katlanmis_kagitta_yerel_kose(monkeypatch):
+    from floorplan_parser import foto
+
+    g, gercek = _katlanmis()
+    monkeypatch.setattr(foto, "_KOSE_AYRISMA", float("inf"))  # yalnız bütün kenar
+    assert kose_hatasi(kagit_bul(g), gercek) > 10
+    monkeypatch.setattr(foto, "_KOSE_AYRISMA", 0.0)  # yalnız köşeye yakın parça
+    assert kose_hatasi(kagit_bul(g), gercek) < 3
+
+
+def test_katlanmis_kagit_bulunur():
+    # Varsayılan eşikte (60 px) bu hafif katta bütün kenar yöntemi kalıyor.
+    g, gercek = _katlanmis()
+    kose = kagit_bul(g)
+    assert kose is not None
+    assert kose_hatasi(kose, gercek) < 25
+
+
+def test_masaya_sizan_parlak_bolge_atlanir():
+    # Masanın açık bir şeridi kâğıda yapışık: Otsu ikisini tek bileşen yapar
+    # (L biçimi, katılık düşük). Kenar yolu kâğıdı ayırır.
+    g = _zemin(3)
+    gercek = np.array([[300, 400], [1200, 420], [1190, 1100], [290, 1080]], float)
+    cv2.line(g, (0, 1900), (1499, 1870), 60, 8)  # masa kenarı, çerçeveye değiyor
+    cv2.rectangle(g, (150, 400), (300, 1700), 190, -1)
+    cv2.fillPoly(g, [gercek.astype(np.int32)], 245)
+    cv2.rectangle(g, (450, 600), (1000, 950), 30, 10)
+    kose = kagit_bul(g)
+    assert kose is not None
+    assert kose_hatasi(kose, gercek) < 4
+
+
 def test_kagit_yoksa_none():
     rng = np.random.default_rng(1)
     g = np.clip(rng.normal(140, 8, (2000, 1200)), 0, 255).astype(np.uint8)

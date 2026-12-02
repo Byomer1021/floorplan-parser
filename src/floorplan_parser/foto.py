@@ -24,6 +24,31 @@ from floorplan_parser.stil import Stil, foto_duvar_doldur
 A4_300DPI = (2480, 3508)  # kısa, uzun kenar (piksel)
 _KUCUK = 1000  # kâğıt aramada görüntünün uzun kenarı
 
+# Buruşuk ve katlanmış kâğıt (olcumler §28). Bileşenin dolu dış konturu /
+# dışbükey zarfı: düz kâğıt fotoğraflarında 0.987-0.995, buruşukta
+# 0.886-0.964, masaya sızmış Otsu bileşeninde 0.787.
+_KATILIK = 0.85
+# Köşeye yakın kenar parçası: köşeden kenar uzunluğunun bu oranları arası ve
+# kenar yönünden en çok bu kadar derece sapan kontur noktaları.
+_YEREL = (0.03, 0.2)
+_YEREL_ACI = 25.0
+# Yerel köşe iki koşulla alınır (olcumler §28). (1) Komşu kenarlardan biri
+# kıvrık: kenar noktalarının bütün kenar doğrusuna dik uzaklığının 80.
+# yüzdeliği _KENAR_KIVRIK pikselden büyük. Düz gerçek fotoğrafta en çok 3.3,
+# buruşuk ve katlanmış kâğıdın bükük kenarında 9-20. (2) Bütün kenardan ve
+# köşeye yakın parçadan bulunan köşeler _KOSE_AYRISMA pikselden çok ayrışıyor.
+# Düz kâğıtta ayrışma en çok 6.9 px, katlanmış kâğıdın bükük kenarında
+# 200-370 px. 15 ile 60 denendi: hafif buruşuk P1'de 60 daha iyi (köşe eski
+# yöntemde kalıyor), P8'i ölçek kararsızlığı ayırt ettirmiyor. Yalnız (2)
+# yetmedi: bir sentetik fotoğrafta arka plandaki ışık bandı yerel parçayı
+# çekti, düz kenarda köşe 62 px kaydı. Örneklerin yarısından çoğunda bantta
+# basamak yoksa (en dik geçiş _BASAMAK_YOK gri seviyeden küçük) kenar da
+# kıvrık sayılır. Düz gerçek fotoğrafların 96 kenarında bu oran 95'inde 0,
+# birinde yüzde 17.
+_KENAR_KIVRIK = 6.0
+_BASAMAK_YOK = 2.0
+_KOSE_AYRISMA = 60.0
+
 
 def kose_sirala(kose: np.ndarray) -> np.ndarray:
     """Dört noktayı sol üst, sağ üst, sağ alt, sol alt sırasına koyar
@@ -47,15 +72,20 @@ def _parlak_bolge(kucuk: np.ndarray) -> np.ndarray:
     return cv2.morphologyEx(acik, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
 
 
-def _kenarla_kapali_bolge(kucuk: np.ndarray) -> np.ndarray:
+def _kenarla_kapali_bolge(kucuk: np.ndarray, genis: int = 5) -> np.ndarray:
     """Kenarlarla çevrili bölge: Canny kenarları kalınlaştırılır, görüntünün
     çerçevesinden kenara çarpmadan ulaşılabilen her yer masa sayılır, gerisi
     kâğıt. Masa bir yerde kâğıttan parlaksa Otsu kâğıdı masaya sızdırır. Kâğıdın
-    kenarı ise ışıktan bağımsız güçlü bir basamak."""
+    kenarı ise ışıktan bağımsız güçlü bir basamak. ``genis``: kalınlaştırma
+    çekirdeği, kâğıt kenarındaki boşluğu kapatır."""
     kenar = cv2.Canny(kucuk, 20, 60)
-    kenar = cv2.dilate(kenar, np.ones((5, 5), np.uint8))
+    kenar = cv2.dilate(kenar, np.ones((genis, genis), np.uint8))
     _, etiket = cv2.connectedComponents((kenar == 0).astype(np.uint8), connectivity=4)
     cerceve = np.unique(np.concatenate([etiket[0], etiket[-1], etiket[:, 0], etiket[:, -1]]))
+    # Bilinen tuhaflık: etiket 0 kenar piksellerinin kendisi. Çerçeveye hiç
+    # kenar değmezse kenar bandı da bölgeye katılır (gerçek fotoğrafta çerçevede
+    # hep kenar var). Düzeltmek 430 sentetik fotoğrafın 9'unda köşeyi 0.2-0.6
+    # piksel oynattığı için bırakıldı (olcumler §28).
     bolge = ~np.isin(etiket, cerceve)
     return cv2.morphologyEx(bolge.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
 
@@ -90,24 +120,56 @@ def kagit_bul(gri: np.ndarray) -> np.ndarray | None:
     fotoğrafında kâğıt karenin yüzde 24-27'siyken bileşen yüzde 9'du
     (olcumler §27). İkinci tur yalnız ilk turun boş döndüğü fotoğrafı
     etkiler.
+
+    Buruşuk ya da katlanmış kâğıtta (olcumler §28) üç ek. Katılığı (dolu dış
+    kontur / dışbükey zarf) ``_KATILIK`` altındaki bileşen atlanır: Otsu
+    bölgesi masaya sızmıştır. Köşe hem bütün kenara hem köşeye yakın kenar
+    parçasına uydurulan doğrulardan bulunur. Komşu kenar kıvrıksa ve ikisi
+    ``_KOSE_AYRISMA``'dan çok ayrışıyorsa yerel köşe alınır. Hiçbir aday yoksa
+    kenar yolu kalın kenarla (boşluklu kâğıt kenarı) bir kez daha denenir. Düz
+    kâğıdın gerçek ve sentetik fotoğraflarında bu eklerin hiçbiri devreye
+    girmiyor, köşeler aynı.
     """
     h, w = gri.shape
     k = _KUCUK / max(h, w)
     kucuk = cv2.resize(gri, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
     kucuk = cv2.GaussianBlur(kucuk, (0, 0), 2)
     maskeler = [bolge(kucuk) for bolge in (_parlak_bolge, _kenarla_kapali_bolge)]
-    for en_az in (0.1, 0.05):
-        for m in maskeler:
-            kose = _dortgen(_en_buyuk_ic_bilesen(m, en_az))
-            if kose is not None:
-                return _kose_iyilestir(gri, kose / k)
+    turlar = [(en_az, m, 0) for en_az in (0.1, 0.05) for m in maskeler]
+    turlar.append((0.05, _kenarla_kapali_bolge(kucuk, genis=9), 2))
+    for en_az, m, buyut in turlar:
+        b = _en_buyuk_ic_bilesen(m, en_az)
+        if b is None or _katilik(b) < _KATILIK:
+            continue
+        if buyut:
+            # Kalın kenar bölgeyi içeri çeker, iyileştirmenin arama bandına
+            # sığması için geri büyütülür.
+            b = cv2.dilate(b, np.ones((2 * buyut + 1, 2 * buyut + 1), np.uint8))
+        d = _dortgen(b)
+        if d is not None:
+            kose, kaba, noktalar = d
+            yerel = [
+                (c / k, yonler, [u / k for u in uz])
+                for c, yonler, uz in _yerel_dogrular(noktalar, kaba)
+            ]
+            return _kose_iyilestir(gri, kose / k, yerel=yerel)
     return None
 
 
-def _dortgen(maske: np.ndarray | None) -> np.ndarray | None:
+def _katilik(maske: np.ndarray) -> float:
+    """En büyük dış konturun alanı / dışbükey zarfının alanı."""
+    konturlar, _ = cv2.findContours(maske, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    kontur = max(konturlar, key=cv2.contourArea)
+    return cv2.contourArea(kontur) / max(cv2.contourArea(cv2.convexHull(kontur)), 1.0)
+
+
+def _dortgen(
+    maske: np.ndarray | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
     """Bileşenin dörtgeni: dışbükey zarfa dört köşeli yaklaşım, sonra her
     kenarın kontur noktalarına doğru uydurup kesiştirme (yaklaşımın köşesi
-    kontur noktasına takılı, doğru kesişimi değil)."""
+    kontur noktasına takılı, doğru kesişimi değil). Dönüş: (köşe, zarf
+    köşesi, kontur noktaları)."""
     if maske is None:
         return None
     konturlar, _ = cv2.findContours(maske, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
@@ -136,36 +198,110 @@ def _dortgen(maske: np.ndarray | None) -> np.ndarray | None:
             (np.abs((noktalar - p) @ normal) < 3) & (t > 0.1 * uzunluk) & (t < 0.9 * uzunluk)
         ]
         if len(secili) < 10:
-            return kaba
+            return kaba, kaba, noktalar
         dogrular.append(
             cv2.fitLine(secili.astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
         )
-    return np.array([_dogru_kesisimi(dogrular[i - 1], dogrular[i]) for i in range(4)])
+    kose = np.array([_dogru_kesisimi(dogrular[i - 1], dogrular[i]) for i in range(4)])
+    return kose, kaba, noktalar
 
 
-def _kose_iyilestir(gri: np.ndarray, kose: np.ndarray, yarim: float = 20.0) -> np.ndarray:
+def _yerel_dogrular(
+    noktalar: np.ndarray, kaba: np.ndarray
+) -> list[tuple[np.ndarray, list[np.ndarray], list[float]]]:
+    """Her zarf köşesi için köşeye yakın iki kenar parçasının doğrusu. Dönüş
+    köşe başına (iki doğrunun kesişimi, komşu köşelere bakan iki birim yön,
+    iki kenar uzunluğu). Kıvrık kenarda bütün kenara uyan doğru köşeyi
+    kaydırır, köşenin hemen yanındaki parça ise kâğıdın gerçek kenarını izler."""
+    cos_esik = math.cos(math.radians(_YEREL_ACI))
+    sonuc = []
+    for i in range(4):
+        dogrular, uzunluklar = [], []
+        for j in ((i - 1) % 4, (i + 1) % 4):
+            p, q = kaba[i], kaba[j]
+            uzunluk = float(np.linalg.norm(q - p))
+            yon = (q - p) / uzunluk
+            d = noktalar - p
+            r = np.linalg.norm(d, axis=1)
+            secili = noktalar[
+                (r > _YEREL[0] * uzunluk) & (r < _YEREL[1] * uzunluk) & (d @ yon > r * cos_esik)
+            ]
+            if len(secili) >= 5:
+                v = cv2.fitLine(secili.astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
+                v = v.astype(np.float64)
+                if v[:2] @ yon < 0:
+                    v[:2] = -v[:2]
+            else:
+                v = np.array([yon[0], yon[1], p[0], p[1]])
+            dogrular.append(v)
+            uzunluklar.append(uzunluk)
+        kose = _dogru_kesisimi(dogrular[0], dogrular[1])
+        sonuc.append((kose, [v[:2] for v in dogrular], uzunluklar))
+    return sonuc
+
+
+def _kenar_noktalari(
+    g: np.ndarray, merkez: np.ndarray, normal: np.ndarray, kayma: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Her merkezden normal boyunca parlaklık kesiti, en dik geçişin noktası
+    ve o geçişin büyüklüğü (gri seviye, yarım piksel adımda)."""
+    xs = (merkez[:, 0:1] + kayma[None] * normal[0]).astype(np.float32)
+    ys = (merkez[:, 1:2] + kayma[None] * normal[1]).astype(np.float32)
+    kesit = cv2.remap(g, xs, ys, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    egim = np.abs(np.diff(kesit, axis=1))
+    j = egim.argmax(1)
+    ofset = (kayma[j] + kayma[j + 1]) / 2
+    return merkez + ofset[:, None] * normal, egim.max(1)
+
+
+def _kose_iyilestir(
+    gri: np.ndarray,
+    kose: np.ndarray,
+    yarim: float = 20.0,
+    yerel: list | None = None,
+) -> np.ndarray:
     """Köşeleri tam çözünürlükte iyileştirir: her kenar boyunca 60 noktada
     kenara dik parlaklık kesiti alınır, en dik geçiş (kâğıt → masa) kenar
-    noktasıdır. Bu noktalara doğru uydurulup komşu doğrular kesiştirilir."""
+    noktasıdır. Bu noktalara doğru uydurulup komşu doğrular kesiştirilir.
+
+    ``yerel`` (``_yerel_dogrular``, tam çözünürlüğe ölçekli): her köşe ayrıca
+    köşeye yakın iki kenar parçasından aynı yolla bulunur. Komşu kenarlardan
+    biri kıvrıksa (``_KENAR_KIVRIK``) ve iki köşe ``_KOSE_AYRISMA``'dan çok
+    ayrışıyorsa yerel köşe alınır."""
     g = cv2.GaussianBlur(gri, (0, 0), 1.5).astype(np.float32)
     kayma = np.arange(-yarim, yarim + 0.25, 0.5, dtype=np.float32)
-    dogrular = []
+    dogrular, kivrik = [], []
     for i in range(4):
         p, q = kose[i], kose[(i + 1) % 4]
         yon = (q - p) / np.linalg.norm(q - p)
         normal = np.array([-yon[1], yon[0]])
         merkez = p + np.linspace(0.1, 0.9, 60)[:, None] * (q - p)
-        xs = (merkez[:, 0:1] + kayma[None] * normal[0]).astype(np.float32)
-        ys = (merkez[:, 1:2] + kayma[None] * normal[1]).astype(np.float32)
-        kesit = cv2.remap(g, xs, ys, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        egim = np.abs(np.diff(kesit, axis=1))
-        j = egim.argmax(1)
-        ofset = (kayma[j] + kayma[j + 1]) / 2
-        noktalar = merkez + ofset[:, None] * normal
-        dogrular.append(
-            cv2.fitLine(noktalar.astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
-        )
-    return np.array([_dogru_kesisimi(dogrular[i - 1], dogrular[i]) for i in range(4)])
+        noktalar, tepe = _kenar_noktalari(g, merkez, normal, kayma)
+        d = cv2.fitLine(noktalar.astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
+        dogrular.append(d)
+        uzak = np.abs((noktalar[:, 0] - d[2]) * d[1] - (noktalar[:, 1] - d[3]) * d[0])
+        # Kenar dışarı taşıyorsa bant kâğıdın içinde kalır. Kâğıt beyaza
+        # doymuşsa orada basamak yok, noktalar bant ucunda düz bir sıra olur.
+        bos = (tepe < _BASAMAK_YOK).mean()
+        kivrik.append(np.percentile(uzak, 80) > _KENAR_KIVRIK or bos > 0.5)
+    son = np.array([_dogru_kesisimi(dogrular[i - 1], dogrular[i]) for i in range(4)])
+    if yerel is None:
+        return son
+    for i, (c, yonler, uzunluklar) in enumerate(yerel):
+        if not (kivrik[i - 1] or kivrik[i]):
+            continue
+        parca = []
+        for yon, uzunluk in zip(yonler, uzunluklar):
+            normal = np.array([-yon[1], yon[0]])
+            merkez = c + np.linspace(*_YEREL, 30)[:, None] * uzunluk * yon
+            noktalar, _ = _kenar_noktalari(g, merkez, normal, kayma)
+            parca.append(
+                cv2.fitLine(noktalar.astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
+            )
+        aday = _dogru_kesisimi(parca[0], parca[1])
+        if np.linalg.norm(aday - son[i]) > _KOSE_AYRISMA:
+            son[i] = aday
+    return son
 
 
 def dikdortgen_mi(kose: np.ndarray, tol: float = 3.0) -> bool:
