@@ -8,10 +8,19 @@ plan. Test bölümüne dokunulmaz.
 Etiket (P1 ... P5 ve plan adı) çizimin dışında, ilk boş köşeye yazılır.
 PDF 300 dpi, her sayfa A4. Yüzde 100 ölçekle basılmalı.
 
-Kullanım: uv run python scripts/foto_baski.py ÇIKTI_KLASÖRÜ
+``--internet``: arkasına internetten üç plan eklenir (P6-P8, olcumler §23):
+renkli bir plan (Commons c02), cumba pencereli bir daire (Commons c09) ve
+elle sayılmış doğru cevabı olan eşyalı plan (§21). Görseller
+``data/raw/gercek/``'ten (git dışında). Mürekkebin kapladığı alana göre
+kırpılır, 1 cm kenarla A4'e sığdırılır, renk korunur. Kırpma ve ölçek
+``baski_bilgi.json``'a yazılır (fotoğraftan ölçerken cevabı sayfaya
+taşımak için).
+
+Kullanım: uv run python scripts/foto_baski.py ÇIKTI_KLASÖRÜ [--internet]
 """
 
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -82,5 +91,58 @@ for i, ad in enumerate(secilen, 1):
     Image.fromarray(g).save(out / f"P{i}_{ad}.png", dpi=(300, 300))
     sayfalar.append(Image.fromarray(g).convert("L"))
 
+bilgi = {f"P{i}": {"kaynak": "cvc-fp", "ad": ad} for i, ad in enumerate(secilen, 1)}
+
+if "--internet" in sys.argv:
+    kok = Path(__file__).resolve().parents[1] / "data" / "raw" / "gercek"
+    internet = [
+        ("c02", kok / "commons" / "c02.jpg", "renkli, Commons CC BY-SA 4.0"),
+        ("c09", kok / "commons" / "c09.jpg", "cumba pencereli daire, Commons CC BY-SA 3.0"),
+        ("esyali", kok / "esyali_plan_1.png", "eşyalı plan, olcumler §21"),
+    ]
+    for i, (ad, yol, not_) in enumerate(internet, len(secilen) + 1):
+        rgb = np.asarray(Image.open(yol).convert("RGB"))
+        koyu = rgb.min(axis=2) < 200
+        ys, xs = np.nonzero(koyu)
+        x0, y0 = max(int(xs.min()) - 20, 0), max(int(ys.min()) - 20, 0)
+        x1, y1 = min(int(xs.max()) + 21, rgb.shape[1]), min(int(ys.max()) + 21, rgb.shape[0])
+        kirp = rgb[y0:y1, x0:x1]
+        h, w = kirp.shape[:2]
+        yuk, gen = (3508, 2480) if h >= w else (2480, 3508)
+        k = min((gen - 2 * 118) / w, (yuk - 2 * 118 - 120) / h)  # altta etiket payı
+        yontem = cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC
+        p = cv2.resize(kirp, None, fx=k, fy=k, interpolation=yontem)
+        sayfa = np.full((yuk, gen, 3), 255, np.uint8)
+        oy, ox = 118, (gen - p.shape[1]) // 2
+        sayfa[oy : oy + p.shape[0], ox : ox + p.shape[1]] = p
+        etiket = f"P{i}  {ad}"
+        cv2.putText(
+            sayfa,
+            etiket,
+            (118, yuk - 118),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1.2,
+            (0, 0, 0),
+            2,
+            cv2.LINE_AA,
+        )
+        print(f"P{i} {ad:22} {gen}x{yuk} ölçek {k:.2f} ({not_})")
+        Image.fromarray(sayfa).save(out / f"P{i}_{ad}.png", dpi=(300, 300))
+        sayfalar.append(Image.fromarray(sayfa))
+        # özgün görüntü (x, y) -> sayfa: (x - kirp_x) * olcek + ofset_x
+        bilgi[f"P{i}"] = {
+            "kaynak": str(yol.relative_to(kok.parents[2])),
+            "ad": ad,
+            "not": not_,
+            "kirp_x": x0,
+            "kirp_y": y0,
+            "olcek": round(k, 6),
+            "ofset_x": ox,
+            "ofset_y": oy,
+            "sayfa": [gen, yuk],
+        }
+
+(out / "baski_bilgi.json").write_text(json.dumps(bilgi, indent=1, ensure_ascii=False), "utf-8")
+sayfalar = [s.convert("RGB") for s in sayfalar]
 sayfalar[0].save(out / "planlar_A4.pdf", save_all=True, append_images=sayfalar[1:], resolution=300)
 print("->", out / "planlar_A4.pdf")
