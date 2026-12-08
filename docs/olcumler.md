@@ -2039,3 +2039,86 @@ denenmedi.
 kendi kamerasıyla çekilen fotoğraf tam çözünürlükte ve odaklı geliyor.
 Kâğıt için yükle düğmesi, oradan da telefonun kamera seçeneği daha
 güvenli.
+
+## §30 Bulanık fotoğrafta kopan ince çizgi: histerezis denendi, alınmadı (2026-12-08)
+
+**Soru.** §27'nin iki açığı. Aynı sayfanın fotoğrafları arasında büyük
+fark var (P3'te kapı 11, 11, 6). Gerçek fotoğrafta pencere F1 0.711,
+taramada 0.832.
+
+**Bulgu.** Pencere farkı kaçan pencereden geliyor, fazladan değil. Gerçek
+fotoğrafta eksik pencere 5-7'ye çıkıyor, taramada 1-4. Fotoğraflar arası
+farkı iki fotoğraf belirliyor: P3-16 ve P1-18. İkisi de altı fotoğrafın en
+bulanıkları ve mürekkebi en açık olanları (düzeltilmiş sayfa, Laplace
+varyansı ve mürekkebin 3. yüzdeliği):
+
+| fotoğraf | netlik | mürekkep p3 | kapı | oda |
+|---|---|---|---|---|
+| P3-16 | 36 | 137 | 6 | 8 |
+| P3-14 | 55 | 108 | 11 | 12 |
+| P3-03 | 65 | 101 | 11 | 12 |
+| P1-18 | 35 | 115 | 10 | 11 |
+| P1-23 | 62 | 90 | 11 | 14 |
+| P1-21 | 121 | 53 | 11 | 13 |
+
+İkilenmiş sayfada P3-16'nın üst sıradaki kapı yayları kesik kesik. P3-14'te
+aynı yaylar tam. `foto_ikile` kâğıttan 50 gri seviye koyu pikseli mürekkep
+sayıyor. Bulanık yayın bazı yerleri bu eşiğin altında kalıyor. Kapı
+bulunmayınca oda koridorla birleşiyor (P3-16'da eksik oda 7).
+
+**Sabit eşiği düşürmek.** Eşik 30'da P3-16'da kapı 6'dan 8'e, oda 8'den
+13'e çıkıyor. Ama P3-14'te oda 15'e, P1-18'de kapı 5'e gidiyor. Düşük
+eşik ince çizgiyi bulanık genişliğiyle alıyor, çizgiler ince duvar gibi
+odaları bölüyor. Kalın mürekkebin kontrastı (182-214) iyi ve kötü
+fotoğrafı ayırmıyor, eşiği ona bağlamak da işe yaramaz.
+
+**Histerezis.** Canny'nin çift eşiği gibi. Kâğıttan `zayif` gri seviye koyu
+olan bir bileşen, 50 eşiğini geçen mürekkebe dokunuyorsa mürekkep. Güçlü
+mürekkebin 1 piksellik çevresi eklenmiyor, çizgiler kalınlaşmasın.
+Eklenen parçaya komşu çevre pikseli geri alınıyor, yoksa çizgi güçlü
+ucuyla birleştiği yerde kopuyordu. `foto_ikile(zayif=..., pay=...)`,
+`gercek_foto_deney.py --zayif --pay`. Önce mevcut kodla koşu tekrarlandı,
+`gercek_foto.csv` süre dışında birebir çıktı.
+
+| F1 | kapı | pencere | oda | kenar | duvar IoU |
+|---|---|---|---|---|---|
+| gerçek P1-P5, mevcut (15) | 0.832 | 0.711 | 0.704 | 0.393 | 0.849 |
+| gerçek P1-P5, zayıf 30 | 0.832 | 0.781 | 0.722 | 0.351 | 0.848 |
+| gerçek P1-P5, zayıf 25 | 0.788 | 0.722 | 0.659 | 0.273 | 0.845 |
+| sentetik, mevcut (10) | 0.810 | 0.786 | 0.748 | 0.459 | 0.870 |
+| sentetik, zayıf 30 | 0.816 | 0.782 | 0.732 | 0.408 | 0.868 |
+
+Tarama satırları üç koşuda da birebir aynı (tarama `foto_ikile`'den
+geçmiyor). Zayıf 30'da P3-16 düzeldi (kapı 6'dan 10'a, pencere 4'ten 10'a,
+oda 5'ten 8'e). Gerçek fotoğrafta pencere 0.07 arttı. Ama:
+
+- P6 (renkli plan). Açık renkli dolgu duvara bağlı olduğu için mürekkep
+  oldu. Kapı, pencere, oda sayısı 7/12/19'dan 8/25/22'ye, 7/7/8'den
+  18/30/24'e, 7/21/28'den 12/28/23'e. İkinci fotoğrafta ölçek kararı da
+  ×0.62'den ×1.00'e kaydı.
+- Buruşuk P8. Kırışık izleri duvara bağlanıyor. Beş fotoğrafta fazla
+  pencere 51/30/39/15/17'den 59/63/61/30/60'a, fazla kapı 3/6/5/4/3'ten
+  9/11/26/10/20'ye çıktı.
+- Kenar düştü (0.393'ten 0.351'e). P3-03'te 7'den 0'a. Kenar daha önce de
+  oynaktı (§27), ama düşüş tek yönlü değil, P3-14'te 0'dan 7'ye çıktı.
+
+**Köprü sürümü.** Yalnız ince (kalınlık 3 piksel ve altı), kısa (alan 400
+ya da 1000 piksel ve altı) ve güçlü mürekkebe iki ayrı yerden değen
+parça eklendi. Dolgu geniş, kırışık izi uzun diye elensin istendi. Sayımla
+11 zor fotoğrafta denendi. P3-16'da kapı 6'da kaldı. Kopuk yay parçaları
+duvar ağına bağlı, aradaki boşluk iki ayrı yere değmiyor. P6'da ölçek
+kararı yine kaydı (×0.62'den ×0.85'e), buruşuk 224703'te kapı 8'den 14'e
+çıktı.
+
+**Bulanıklık uyarısı.** Sonuç değişmeden arayüz "fotoğraf bulanık" diye
+uyarabilir miydi? Netlik ölçüsü sonucu öngörmüyor. P8-06 en düşük
+netliklerden (mürekkep çevresinde 258), sonucu iyi (kapı 5/6, pencere
+9/9). P2-01'in netliği en düşük (sayfada 22), sonucu aynı sayfanın öteki
+fotoğraflarıyla aynı. Sentetik sayfalar başka aralıkta (70-350), ölçü
+çizimin yoğunluğuna da bağlı.
+
+**Karar.** Varsayılan değişmedi. Histerezis deney seçeneği olarak kaldı.
+Açık: bulanık fotoğrafta ince çizgi kopuyor, bu fotoğraflar arası farkın
+ve pencere farkının bir kısmının nedeni. Kullanıcıya öneri net fotoğraf.
+Sonuçlar `results/gercek_foto/gercek_foto_h30.csv`, `_h25.csv`,
+`gercek_foto_burusuk_h30.csv`.

@@ -376,7 +376,9 @@ def fotograftan_sayfa(
     return sayfa, hom
 
 
-def foto_ikile(sayfa: np.ndarray, fark: int = 50) -> tuple[np.ndarray, np.ndarray]:
+def foto_ikile(
+    sayfa: np.ndarray, fark: int = 50, zayif: int | None = None, pay: int = 1
+) -> tuple[np.ndarray, np.ndarray]:
     """Fotoğraf sayfasını ikiler: (akışa verilecek sayfa, sıkı mürekkep).
 
     Taramada 1-2 piksellik ince çizgiler (kapı yayı, pencere çizgileri)
@@ -387,10 +389,35 @@ def foto_ikile(sayfa: np.ndarray, fark: int = 50) -> tuple[np.ndarray, np.ndarra
     da mürekkep sayılması. Çıktıdaki duvar maskesi bu yüzden Otsu'nun sıkı
     mürekkebiyle kırpılır (``fotograftan_coz``).
 
+    ``zayif`` verilirse histerezis: kâğıttan ``zayif`` gri seviye koyu olan
+    bir bileşen, ``fark`` eşiğini geçen mürekkebe dokunuyorsa o da mürekkep.
+    Bulanık fotoğrafta kesik kalan ince çizgi böyle tamamlanıyor. Güçlü
+    mürekkebin ``pay`` piksellik çevresi eklenmez, çizgiler kalınlaşmasın.
+    Yalnız deney için, varsayılan kapalı (olcumler §30): bulanık P3'te
+    kapıları geri getirdi ama renkli planda açık dolguyu, buruşuk kâğıtta
+    kırışık izini de duvara bağladı.
+
     Dönen sayfa 0 (mürekkep) ve 255 (kâğıt). Akışın Otsu'su bunu olduğu gibi
     bırakır. Sayfa önce ``isik_duzelt``'ten geçmiş olmalı (kâğıt düz beyaz)."""
     kagit = float(np.median(sayfa))
-    duz = np.where(sayfa < kagit - fark, 0, 255).astype(np.uint8)
+    guclu = sayfa < kagit - fark
+    if zayif is not None:
+        n, etiket = cv2.connectedComponents(
+            (sayfa < kagit - zayif).astype(np.uint8), connectivity=8
+        )
+        bagli = np.zeros(n, bool)
+        bagli[np.unique(etiket[guclu])] = True
+        bagli[0] = False
+        ek = bagli[etiket]
+        if pay:
+            # Çevre payı yalnız duvar kenarında dışarıda kalsın: eklenen
+            # uzak parçaya komşu çevre pikseli (çizginin güçlü ucuyla
+            # birleştiği yer) geri alınır, yoksa çizgi orada kopar.
+            cekirdek = np.ones((2 * pay + 1, 2 * pay + 1), np.uint8)
+            uzak = ek & (cv2.dilate(guclu.astype(np.uint8), cekirdek) == 0)
+            ek &= uzak | (cv2.dilate(uzak.astype(np.uint8), cekirdek) > 0)
+        guclu |= ek
+    duz = np.where(guclu, 0, 255).astype(np.uint8)
     _, siki = cv2.threshold(sayfa, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
     return duz, siki
 
@@ -403,6 +430,8 @@ def fotograftan_coz(
     oranini_koru: bool = False,
     stil: bool = False,
     renkli: np.ndarray | None = None,
+    zayif: int | None = None,
+    pay: int = 1,
 ) -> tuple[PlanSonucu, np.ndarray, np.ndarray, Olcek | None, Stil | None, Renk | None]:
     """Fotoğraf → (PlanSonucu, sayfa, H, ölçek, duvar stili, renk). Sonuç
     sayfa koordinatında, H fotoğraf koordinatını sayfaya taşır. ``olcek``:
@@ -416,7 +445,8 @@ def fotograftan_coz(
     düzeltilir, renkli dolgu çevresindeki dolguya bölünüp kâğıda çekilir
     (``renk.renk_uygula``, K-015). Yalnız deney için (``renk_akis_deney``):
     arayüz fotoğrafta kullanmıyor, gerçek bir planda kapıları bozdu
-    (olcumler §26)."""
+    (olcumler §26).
+    ``zayif``, ``pay``: ``foto_ikile``'nin histerezisi."""
     sayfa, hom = fotograftan_sayfa(gri, kose, oranini_koru=oranini_koru)
     rk = None
     if renkli is not None and renkli.ndim == 3:
@@ -431,7 +461,7 @@ def fotograftan_coz(
             olcek = False
 
     def coz(sayfa):
-        duz, siki = foto_ikile(sayfa, fark)
+        duz, siki = foto_ikile(sayfa, fark, zayif, pay)
         s = plani_coz(duz)
         s.duvar_maske = cv2.bitwise_and(s.duvar_maske, siki)
         return s

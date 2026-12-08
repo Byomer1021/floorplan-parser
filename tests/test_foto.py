@@ -68,6 +68,24 @@ def test_foto_ikile_ince_soluk_cizgiyi_tutar():
     assert (siki[100:130, 20:280] > 0).all() and (siki[200] == 0).all()
 
 
+def test_foto_ikile_histerezis_kopuk_cizgiyi_tamamlar():
+    # Kâğıt 250. Güçlü eşik 200, zayıf 220. Kapı yayı bulanık fotoğrafta
+    # kesik kesik: koyu parçalar (150) arasında soluk parçalar (210).
+    sayfa = np.full((300, 300), 250, np.uint8)
+    sayfa[100:130, 20:280] = 40  # kalın duvar
+    sayfa[130, 20:280] = 210  # duvar kenarında bulanıklık payı
+    sayfa[200, 20:280] = 210  # soluk ince çizgi
+    sayfa[200, 20:60] = 150  # çizginin koyu ucu
+    sayfa[250:254, 100:104] = 210  # kopuk soluk leke
+    eski, _ = foto_ikile(sayfa)
+    duz, _ = foto_ikile(sayfa, zayif=30, pay=1)
+    assert (eski[200, 60:280] == 255).all()  # tek eşikte çizgi kesik
+    assert (duz[200, 20:280] == 0).all()  # histerezisle tam
+    assert (duz[250:254, 100:104] == 255).all()  # bağsız leke eklenmez
+    assert (duz[130, 20:280] == 255).all()  # duvar kenarı kalınlaşmaz
+    assert (foto_ikile(sayfa, zayif=None)[0] == eski).all()
+
+
 def test_elle_dikdortgen_secimde_oran_korunur():
     from floorplan_parser.foto import dikdortgen_mi, duzelt
 

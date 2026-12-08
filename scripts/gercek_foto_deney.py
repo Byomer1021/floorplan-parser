@@ -57,6 +57,7 @@ from floorplan_parser.foto_benzetim import FotoAyar, cevap_tasi, foto_uret
 
 SONUC = Path(__file__).resolve().parents[1] / "results" / "gercek_foto"
 HIZA_K = 0.25  # ECC bu küçültmede
+IKILE: dict = {}  # foto_ikile seçenekleri (--zayif, --pay), boşsa varsayılan
 
 
 def _ikili(g: np.ndarray, uzun: int = 400) -> np.ndarray:
@@ -204,7 +205,7 @@ def referans(ad_sayfa: str, png_rgb: np.ndarray, o) -> list[dict]:
             satirlar.append({"foto": f"sentetik_e20_k{buruk}", "sayfa": ad_sayfa, "kagit": 0})
             continue
         t0 = time.perf_counter()
-        s, duz, hom, _, _, _ = fotograftan_coz(f.goruntu, kose, olcek=True, stil=True)
+        s, duz, hom, _, _, _ = fotograftan_coz(f.goruntu, kose, olcek=True, stil=True, **IKILE)
         ct = cevap_tasi(
             c,
             lambda p, hom=hom, f=f: homografi_uygula(hom, f.tasi(p)),
@@ -253,7 +254,11 @@ def main() -> None:
     ap.add_argument(
         "--kose-ayrisma", type=float, default=None, help="foto._KOSE_AYRISMA deneme değeri"
     )
+    ap.add_argument("--zayif", type=int, default=None, help="foto_ikile histerezis eşiği")
+    ap.add_argument("--pay", type=int, default=1, help="histerezisin güçlü çevresi payı")
     a = ap.parse_args()
+    if a.zayif is not None:
+        IKILE.update(zayif=a.zayif, pay=a.pay)
     if a.kose_ayrisma is not None:
         foto_modul._KOSE_AYRISMA = a.kose_ayrisma
     baski = Path(a.baski)
@@ -299,7 +304,7 @@ def main() -> None:
         else:
             sayfaya = lambda p, h=h_hiza: homografi_uygula(h, p)
         t0 = time.perf_counter()
-        s, duz, _, o, st, _ = fotograftan_coz(gri, kose, olcek=True, stil=True)
+        s, duz, _, o, st, _ = fotograftan_coz(gri, kose, olcek=True, stil=True, **IKILE)
         sure = round(time.perf_counter() - t0, 2)
         m = o.matris if o is not None else np.eye(3)
         satir |= {
