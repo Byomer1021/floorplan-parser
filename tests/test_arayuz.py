@@ -143,6 +143,19 @@ def test_foto_oku_heic():
     assert g[24, 54, 2] > 150 and g[24, 54, 0] < 80
 
 
+def test_kamera_aynalamaz_arka_kamerayi_ister():
+    # Gradio varsayılanı aynalı kare gönderiyor. Masadaki plan ters gelirdi.
+    gr = pytest.importorskip("gradio")
+    from floorplan_parser.arayuz import uygulama
+
+    demo = uygulama()
+    giris = next(
+        b for b in demo.blocks.values() if isinstance(b, gr.Image) and "webcam" in (b.sources or [])
+    )
+    assert giris.webcam_options.mirror is False
+    assert giris.webcam_options.constraints["video"]["facingMode"] == "environment"
+
+
 def test_onizleme_olcegi_tiklamayi_geri_tasir(foto):
     g, k = onizleme(foto.goruntu, foto.kose, [(100.0, 200.0)])
     assert max(g.shape[:2]) <= 1600 and g.shape[2] == 3

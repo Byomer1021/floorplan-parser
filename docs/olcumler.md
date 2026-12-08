@@ -1991,3 +1991,51 @@ için görünür. Telefondan denenmedi.
 **Sınırlar:** 8 fotoğraf, 2 sayfa, tek masa. Eşikler (katılık 0.85,
 kıvrıklık 6 px, ayrışma 60 px) bu 8 fotoğraftan ve §27'nin 24 düz
 fotoğrafından seçildi.
+
+## §29 Arayüz kamerası: aynalama ve çözünürlük (2026-12-08)
+
+**Ne oldu.** Space'te kamera kutusuyla telefondan çekilen P1 ters (aynalı)
+geldi. Sonuç 18 oda, 0 kapı, 18 geçişti. Aynı sayfa yüklenen fotoğrafla 13
+oda ve 11 kapı bağlantısı veriyordu.
+
+**Aynalama bizim ayarımızdı.** Gradio 5.50'de `gr.Image` kamerası
+varsayılanda aynalıyor (`WebcamOptions.mirror=True`). Ön yüz kodunda
+aynalama yalnız önizlemede kalmıyor, çekilen kare de ters çiziliyor
+(tuvalde `scale(-1,1)`). Sunucuya giden görüntü yani gerçekten ters.
+Varsayılan istek de ideal 1920x1440, hangi kameranın açılacağı
+belirtilmiyor.
+
+**Hangisi bozdu?** Taranma-21 (P1, 2268x4032) arayüzün zinciriyle
+(`foto_oku`, `coz`, ölçek ve stil açık) altı biçimde çözüldü. Yalnız sayım,
+referansla eşleştirme yapılmadı. Referans 12 kapı, 12 pencere, 12 oda.
+
+| girdi | boyut | kapı | pencere | oda | kapı bağlantısı | geçiş |
+|---|---|---|---|---|---|---|
+| tam | 2268x4032 | 11 | 15 | 13 | 10 | 3 |
+| aynalı | 2268x4032 | 11 | 14 | 13 | 11 | 3 |
+| uzun kenar 1920 | 1080x1920 | 11 | 12 | 16 | 11 | 4 |
+| aynalı, 1920 | 1080x1920 | 10 | 12 | 12 | 6 | 4 |
+| uzun kenar 1280 | 720x1280 | 4 | 6 | 14 | 2 | 8 |
+| uzun kenar 640 | 360x640 | 0 | 0 | 14 | 0 | 14 |
+
+- Asıl neden çözünürlük. 640'ta kapı ve pencere sıfır, geçiş 14. Bu
+  kameradan gelen sonuca (0 kapı, 18 geçiş) benziyor. 1280'de kapı 4'e
+  iniyor, 1920'de tam boyla aynı.
+- Aynalama tam boyda sonucu değiştirmedi. 1920'de aynalı hâlde kapı
+  bağlantısı 11'den 6'ya düştü. Tek fotoğraf, ama sınırdaki çözünürlükte
+  akışın aynaya karşı tam simetrik olmadığını gösteriyor.
+- Kameranın o çekimde hangi çözünürlükte açıldığını bilmiyorum. Ekran
+  görüntüsünden ölçülemedi. Kamera karesinin bulanıklığı, sıkıştırması ve
+  odağı da bu deneyde yok. Yalnız küçültme ve ayna denendi.
+
+**Düzeltme.** `arayuz.uygulama` kamerayı `mirror=False` ile kuruyor.
+İstek `facingMode: environment` ve ideal 3840x2880. Hepsi "ideal", yani
+arka kamerası ya da o çözünürlüğü olmayan cihazda hata vermez, eldeki en
+yakın kamera açılır. Test kurulan arayüzde ayarın durduğunu doğruluyor.
+Telefonda arka kameranın açıldığı ve hangi çözünürlüğün geldiği
+denenmedi.
+
+**Öneri.** Kamera kutusu tarayıcıdan video karesi alıyor. Telefonun
+kendi kamerasıyla çekilen fotoğraf tam çözünürlükte ve odaklı geliyor.
+Kâğıt için yükle düğmesi, oradan da telefonun kamera seçeneği daha
+güvenli.

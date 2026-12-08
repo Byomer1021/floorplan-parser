@@ -493,10 +493,24 @@ def uygulama():
         olcek = gr.State(1.0)
         with gr.Row():
             with gr.Column(scale=1):
+                # Gradio kamerası varsayılanda aynalıyor ve çekilen kareyi de
+                # ters çiziyor. Masadaki kâğıt arka kamerayla çekilir, ayna
+                # kapalı. facingMode ve boyutlar "ideal": arka kamerası
+                # olmayan cihazda hata vermez, eldeki kamera açılır.
                 giris = gr.Image(
                     label="Photo or scan",
                     type="filepath",
                     sources=["upload", "webcam", "clipboard"],
+                    webcam_options=gr.WebcamOptions(
+                        mirror=False,
+                        constraints={
+                            "video": {
+                                "facingMode": "environment",
+                                "width": {"ideal": 3840},
+                                "height": {"ideal": 2880},
+                            }
+                        },
+                    ),
                 )
                 tarama = gr.Checkbox(label="Input is a scan (skip paper detection)", value=False)
                 olcekle = gr.Checkbox(
