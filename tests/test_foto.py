@@ -29,6 +29,25 @@ def test_kose_sirala_donmus_dortgende():
     assert kose_sirala(kose).tolist() == [[10, 0], [90, 10], [100, 95], [0, 80]]
 
 
+def test_kose_sirala_45_derecede_ayni_noktayi_iki_kez_almaz():
+    # İkinci gerçek fotoğraf setindeki kaba dörtgen: x+y kuralı (96, 392)'yi
+    # hem sol üst hem sol alt seçiyordu, kâğıt bulma tekil matrisle çöktü.
+    kose = np.array([[400, 132], [708, 582], [425, 713], [96, 392]], float)
+    assert kose_sirala(kose).tolist() == [[96, 392], [400, 132], [708, 582], [425, 713]]
+
+
+def test_kagit_bul_45_dereceye_yakin_donmus_kagit():
+    # Aynı dörtgen iki kat büyük çizilir. Eski sıralamayla tekil matris.
+    gercek = np.array([[400, 132], [708, 582], [425, 713], [96, 392]], float) * 2
+    g = np.full((1600, 1600), 70, np.uint8)
+    cv2.fillPoly(g, [gercek.astype(np.int32)], 225)
+    cv2.line(g, (700, 500), (1000, 900), 30, 8)
+    kose = kagit_bul(cv2.GaussianBlur(g, (0, 0), 1.5))
+    assert kose is not None
+    uzak = np.linalg.norm(np.asarray(kose)[:, None] - gercek[None], axis=2)
+    assert len(set(uzak.argmin(1))) == 4 and uzak.min(1).max() < 3
+
+
 @pytest.mark.parametrize("egim", [0, 30])
 @pytest.mark.parametrize("tohum", range(3))
 def test_kagit_bul_koseleri_bir_iki_pikselde(egim, tohum):

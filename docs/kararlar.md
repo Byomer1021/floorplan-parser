@@ -785,6 +785,26 @@ ayrışma sınırı 1.25. Üç fotoğrafın birinde kapıya güvenilip (0.62) so
 iyi, ikisinde duvar kalıyor ve oda sayısı 19 ve 28. Karar hangi yayların
 bulunduğuna bağlı.
 
+**Ek 4 (2026-12-10, fotoğrafta kapı ölçeği üst çeyrekten,
+[olcumler §31](olcumler.md)).** Ek 3'teki P6 açığının nedeni kapı
+ölçeğinin yarıçap ortancasından alınması. Telefonla çekilen sayfada mobilya
+kavisleri, kopuk yaylar ve çift kanadın tek yaprağı gerçek kapılardan küçük
+yarıçapla bulunuyor ve ortancayı aşağı çekiyor.
+
+Karar: fotoğraf yolunda kapı ölçeği yarıçapların üst çeyreğinden
+(`KAPI_NICELIK_FOTO` = 0.75). Taramada ortanca kaldı. Üst çeyrek her yerde
+denendi, eşyalı planın taramasında doğru kararı bozdu (×1.18'den ×1.00'a).
+
+Ölçülen: CVC-FP taramaları, gerçek P1-P5 fotoğrafları ve sentetik
+fotoğraflardaki ölçek kararı birebir aynı. Buruşuk P8'in beş fotoğrafında
+kapı F1 0.38'den 0.69'a, pencere 0.31'den 0.40'a. İkinci setin yarı
+buruşuk P8'inde (18 fotoğraf) kapı F1 0.727'den 0.768'e, pencere 0.619'dan
+0.694'e. P6'nın doğru cevabı yok, sayılar fotoğraflar arasında yaklaştı.
+Bilinen kayıp sentetik "sayi" stilinde bir plan (kapı 6'dan 0'a).
+
+Kalan: P7'de duvar ve kapı ölçeği ters yönde. Kapı ölçeği hesaplanamayan
+fotoğrafta duvar kararı sayfayı büyütüyor ve kapılar kayboluyor.
+
 ## K-015: Renkli plan: koyu renkli dolgu taramada kâğıda çekilir, geçerli (2026-11-30)
 
 Akış gri çalışıyor, renk ilk adımda kayboluyor. Ahşap gibi koyu ve dokulu

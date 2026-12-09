@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 from foto_deney import dolu_planlar
 
+import floorplan_parser.olcek as olcek_modul
 from floorplan_parser.akis import plani_coz
 from floorplan_parser.cvcfp import maske, yukle
 from floorplan_parser.degerlendirme import plan_puani
@@ -40,7 +41,9 @@ def olcekle(g: np.ndarray, s: float) -> np.ndarray:
 
 
 def is_yap(gorev: tuple) -> dict:
-    o, s, katman = gorev
+    o, s, katman, nicelik = gorev
+    if nicelik is not None:
+        olcek_modul.KAPI_NICELIK = nicelik  # işçi ayrı süreç, burada kurulur
     g, c = yukle(o)
     gs = olcekle(g, s)
     t0 = time.perf_counter()
@@ -101,13 +104,19 @@ def main() -> None:
     )
     ap.add_argument("--plan", type=int, default=0, help="ilk N plan (0: hepsi)")
     ap.add_argument("--katman", action="store_true", help="önce ölçek normalleştirme (K-014)")
+    ap.add_argument(
+        "--kapi-nicelik", type=float, default=None, help="olcek.KAPI_NICELIK deneme değeri"
+    )
+    ap.add_argument("--cikti", default="", help="results/olcek altında CSV adı")
     a = ap.parse_args()
     olcekler = [float(x) for x in a.olcek.split(",")]
     planlar = dolu_planlar()
     if a.plan:
         planlar = planlar[: a.plan]
     # Büyük ölçekler önce: bellek en çok onlarda, sonda tek başına kalmasınlar.
-    gorevler = [(o, s, a.katman) for s in sorted(olcekler, reverse=True) for o in planlar]
+    gorevler = [
+        (o, s, a.katman, a.kapi_nicelik) for s in sorted(olcekler, reverse=True) for o in planlar
+    ]
     t0 = time.perf_counter()
     satirlar = []
     with Pool(a.isci) as havuz:
@@ -116,7 +125,7 @@ def main() -> None:
             if n % 20 == 0:
                 print(f"{n}/{len(gorevler)} {time.perf_counter() - t0:.0f} s", flush=True)
     SONUC.mkdir(parents=True, exist_ok=True)
-    ad = "olcek_katman.csv" if a.katman else "olcek_deney.csv"
+    ad = a.cikti or ("olcek_katman.csv" if a.katman else "olcek_deney.csv")
     with (SONUC / ad).open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for s in satirlar for k in s)))
         w.writeheader()

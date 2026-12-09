@@ -29,7 +29,10 @@ ince, kapılar CVC-FP boyunda: duvar 0.65 diyor, plan aslında doğru ölçekte.
 2.2 katı ince. Plan A4'e açılınca duvar CVC-FP kalınlığına geliyor, kapılar
 2.2 kat büyük kalıyor (olcumler §21). Bu yüzden akış önce özgün ölçekte
 çalışır ve kapılara her planda bakılır (``olcek_karari``). Kapı genişliği
-gerçekte her planda 80-90 cm civarı.
+gerçekte her planda 80-90 cm civarı. Plan başına kapı ölçeği taramada
+yarıçapların ortancası, fotoğrafta üst çeyreği: telefonla çekilen sayfada
+mobilya kavisleri ve kopuk yaylar küçük yarıçapla bulunup ortancayı aşağı
+çekiyordu (olcumler §31).
 
 Denenip bırakılan: büyütmede kalem çizgilerini özgün kalınlıkta yeniden
 çizmek (iskelet ve genişletme). CVC-FP'nin ince bölme duvarları (7-13
@@ -66,6 +69,15 @@ EN_AZ_ALAN = 0.001  # kalın mürekkep görüntü alanının bundan azıysa kest
 # başına ortanca bunun 0.99-1.15 katı (olcumler §20).
 KAPI_REFERANS = 91.1
 EN_AZ_KAPI = 3
+# Plan başına kapı ölçeği yarıçapların bu niceliğinden. Taramada ortanca.
+KAPI_NICELIK = 0.5
+# Fotoğrafta üst çeyrek. Telefonla çekilen sayfada mobilya kavisleri, kopuk
+# yaylar ve çift kanadın tek yaprağı gerçek kapılardan küçük yarıçapla
+# bulunuyor, ortancayı aşağı çekiyordu. Farklı ölçekte basılmış iki planın
+# 11 fotoğrafında çarpan ortancayla 0.62 ile 1.43, üst çeyrekle 0.59 ile
+# 0.83 arasında (olcumler §31). Taramada bırakıldı: eşyalı planda doğru
+# kararı bozdu.
+KAPI_NICELIK_FOTO = 0.75
 # Duvar ve kapı ölçeği bundan fazla ayrışırsa kapıya güvenilir. Sentetik
 # ölçeklenmiş planlarda ayrışma hiç bu kadar olmadı (186 satır), örnek evde
 # 1.5 kat.
@@ -146,24 +158,34 @@ def normallestir(gri: np.ndarray) -> tuple[np.ndarray, Olcek]:
     return olcekle(gri, o.carpan), o
 
 
-def kapiyla_dogrula(o: Olcek, yaricaplar: list[float], piksel: int) -> Olcek:
-    """Duvar ölçeği kapılarla sınanır. En az ``EN_AZ_KAPI`` kapının yarıçap
-    ortancası ölçeği verir (kapı genişliği gerçekte her planda 80-90 cm
-    civarı). Duvar ve kapı ölçeği ``AYRISMA`` katından fazla ayrışırsa ya da
-    duvar kestirilemediyse kapıya güvenilir. Kapı yoksa ya da iki ölçek
-    uyuşuyorsa duvarın kararı kalır."""
+def kapiyla_dogrula(
+    o: Olcek, yaricaplar: list[float], piksel: int, nicelik: float | None = None
+) -> Olcek:
+    """Duvar ölçeği kapılarla sınanır. En az ``EN_AZ_KAPI`` kapının
+    yarıçaplarının ``nicelik`` noktası ölçeği verir (kapı genişliği gerçekte
+    her planda 80-90 cm civarı). ``nicelik`` verilmezse ``KAPI_NICELIK``
+    (ortanca), fotoğrafta ``KAPI_NICELIK_FOTO``. Duvar ve kapı ölçeği
+    ``AYRISMA`` katından fazla ayrışırsa ya da duvar kestirilemediyse kapıya
+    güvenilir. Kapı yoksa ya da iki ölçek uyuşuyorsa duvarın kararı kalır."""
     if len(yaricaplar) < EN_AZ_KAPI:
         return o
-    k = float(np.median(yaricaplar)) / KAPI_REFERANS
+    q = KAPI_NICELIK if nicelik is None else nicelik
+    if q == 0.5:
+        k = float(np.median(yaricaplar)) / KAPI_REFERANS
+    else:
+        k = float(np.quantile(yaricaplar, q)) / KAPI_REFERANS
     if o.olcek is not None and abs(math.log(k / o.olcek)) <= math.log(AYRISMA):
         return replace(o, kapi=k)
     return replace(o, kapi=k, carpan=_carpan(k, piksel), kapiya_gore=True)
 
 
-def olcek_karari(gri: np.ndarray, s, coz: Callable, alt: float = ALT) -> Olcek:
+def olcek_karari(
+    gri: np.ndarray, s, coz: Callable, alt: float = ALT, nicelik: float | None = None
+) -> Olcek:
     """Sayfanın ölçek çarpanı. ``s``: özgün ölçekteki sonuç (``PlanSonucu``),
     ``coz``: gri sayfadan ``PlanSonucu`` (yoklama için). ``alt``: duvar
-    kararında ölü bölgenin alt sınırı (fotoğrafta ``ALT_FOTO``).
+    kararında ölü bölgenin alt sınırı (fotoğrafta ``ALT_FOTO``). ``nicelik``:
+    kapı yarıçaplarının hangi noktası (fotoğrafta ``KAPI_NICELIK_FOTO``).
 
     Duvar kalınlığı kestirilir, özgün ölçekte bulunan kapılarla sınanır
     (``kapiyla_dogrula``). Özgün ölçekte ``EN_AZ_KAPI``'dan az kapı varsa
@@ -178,7 +200,7 @@ def olcek_karari(gri: np.ndarray, s, coz: Callable, alt: float = ALT) -> Olcek:
     if len(yaricap) < EN_AZ_KAPI:
         y = coz(olcekle(gri, YOKLAMA))
         yaricap = [k.yaricap / YOKLAMA for k in y.kapilar]
-    return kapiyla_dogrula(o, yaricap, gri.size)
+    return kapiyla_dogrula(o, yaricap, gri.size, nicelik)
 
 
 def olcekli_coz(gri: np.ndarray, coz: Callable) -> tuple[object, np.ndarray, Olcek]:

@@ -8,6 +8,7 @@ from floorplan_parser.olcek import (
     ALT_FOTO,
     EN_COK_PIKSEL,
     HEDEF,
+    KAPI_NICELIK_FOTO,
     KAPI_REFERANS,
     REFERANS,
     YOKLAMA,
@@ -163,3 +164,35 @@ def test_fotografta_alt_sinir_daha_asagida(monkeypatch):
     assert tarama.carpan == pytest.approx(HEDEF / 0.95) and foto.carpan == 1.0
     kapi = olcek_karari(g, _Sonuc([KAPI_REFERANS * 2] * 5), coz, alt=ALT_FOTO)
     assert kapi.kapiya_gore and kapi.carpan == pytest.approx(HEDEF / 2)
+
+
+def test_fotografta_kapi_ust_ceyrekten():
+    # Buruşuk fotoğraftaki gibi: dört sahte küçük yay (mobilya, kopuk yay),
+    # üç gerçek kapı 1.6 kat büyük. Duvar 1.0 diyor. Ortanca sahte yaylara
+    # düşüp duvarla uyuşur, üst çeyrek gerçek kapılara düşer.
+    o = Olcek(kalinlik=REFERANS, olcek=1.0, carpan=1.0)
+    piksel = 2480 * 3508
+    yaricap = [KAPI_REFERANS * x for x in (0.83, 0.89, 0.90, 0.91, 1.55, 1.6, 1.65)]
+    tarama = kapiyla_dogrula(o, yaricap, piksel)
+    assert tarama.carpan == 1.0 and not tarama.kapiya_gore
+    foto = kapiyla_dogrula(o, yaricap, piksel, KAPI_NICELIK_FOTO)
+    assert foto.kapiya_gore and foto.kapi == pytest.approx(1.575, abs=0.01)
+    assert foto.carpan == pytest.approx(HEDEF / foto.kapi)
+
+
+def test_fotograftan_coz_ust_ceyregi_kullanir(monkeypatch):
+    import floorplan_parser.foto as fm
+
+    gelen = {}
+
+    def karar(sayfa, s, coz, alt=None, nicelik=None):
+        gelen.update(alt=alt, nicelik=nicelik)
+        return Olcek(None, None, 1.0)
+
+    monkeypatch.setattr(fm, "olcek_karari", karar)
+    g = _plan(round(REFERANS), 26)
+    kose = np.array(
+        [[0, 0], [g.shape[1] - 1, 0], [g.shape[1] - 1, g.shape[0] - 1], [0, g.shape[0] - 1]]
+    )
+    fm.fotograftan_coz(g, kose.astype(np.float32), olcek=True)
+    assert gelen == {"alt": ALT_FOTO, "nicelik": KAPI_NICELIK_FOTO}

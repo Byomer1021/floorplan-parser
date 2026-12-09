@@ -2122,3 +2122,86 @@ Açık: bulanık fotoğrafta ince çizgi kopuyor, bu fotoğraflar arası farkın
 ve pencere farkının bir kısmının nedeni. Kullanıcıya öneri net fotoğraf.
 Sonuçlar `results/gercek_foto/gercek_foto_h30.csv`, `_h25.csv`,
 `gercek_foto_burusuk_h30.csv`.
+
+## §31 Kapı ölçeği fotoğrafta üst çeyrekten (2026-12-10)
+
+**Soru.** K-014 Ek 3'ün açığı. Farklı ölçekte basılmış iki planın (P6 ve
+eşyalı P8) fotoğraflarında ölçek kararı tutmuyordu. P6'nın üç fotoğrafının
+ikisinde duvar kararı kalıyordu (oda 19 ve 28), buruşuk P8'in bir
+fotoğrafında sayfa küçültülecekken ×1.43 büyütüldü.
+
+**Bulgu.** Plan başına kapı ölçeği yarıçapların ortancasından alınıyordu.
+Telefonla çekilen sayfada mobilya kavisleri, kopuk yaylar ve çift kanadın
+tek yaprağı gerçek kapılardan küçük yarıçapla bulunuyor. Ortanca aşağı
+iniyor, kapı ölçeği duvar ölçeğinden 1.25 kat ayrışmıyor ve duvar kararı
+kalıyor. Bu iki planın ilk setteki 11 fotoğrafında çarpan ortancayla 0.62
+ile 1.43 arasında, yarıçapların üst çeyreğiyle 0.59 ile 0.83 arasında.
+
+**Her yerde üst çeyrek.** Eşyalı planın taramasında karar ×1.18'den
+×1.00'a kaydı. Pencere 9/9'dan 8/9'a indi, bir fazla kapı çıktı. Elendi.
+
+**Yalnız fotoğrafta.** `olcek_karari(..., nicelik=KAPI_NICELIK_FOTO)`,
+`fotograftan_coz` 0.75 geçiriyor. Taramada ortanca kaldı. Önce iki koşu
+karşılaştırıldı. Birebir aynı kalanlar:
+
+- CVC-FP'nin 62 planı altı ölçekte (372 satır), bütün ölçüler ve çarpan.
+- Gerçek P1-P5'in 24 fotoğrafı ve referans satırları (39 satır). Bu
+  planlar doğru ölçekte basılı, kapı kararı devreye girmiyor.
+- CVC-FP'nin 62 sentetik fotoğrafında ölçek kararı.
+- Eşyalı planın taramaları (×1.18, ×2.7 büyütülmüş plan) ve arayüzün örnek
+  fotoğrafı (8 kapı, 13 pencere).
+
+İlk sette değişenler:
+
+| buruşuk P8, 5 fotoğraf | kapı | fazla kapı | kapı F1 | pencere | fazla pencere | pencere F1 |
+|---|---|---|---|---|---|---|
+| ortanca | 12/30 | 21 | 0.38 | 36/45 | 152 | 0.31 |
+| üst çeyrek | 18/30 | 4 | 0.69 | 31/45 | 80 | 0.40 |
+
+Düz P8'in üç fotoğrafında kapı aynı (15/18), pencere 26/27'den 27/27'ye.
+P6'nın doğru cevabı yok. Kapı, pencere ve oda sayıları 7/12/19, 7/7/8,
+7/21/28 iken 8/7/11, 7/9/10, 10/6/11 oldu, üç fotoğraf birbirine yaklaştı.
+
+Kayıp sentetik "sayi" stilinde (yazıyla ölçülendirilmiş planlar, sentetik
+fotoğraf). Yedi planın beşinde sonuç iyileşti, birinde aynı kaldı. Plan
+2'de kapı 6'dan 0'a, oda 4'ten 0'a düştü. Grup F1'i kapıda 0.338'den
+0.324'e, kenarda 0.143'ten 0.130'a indi, odada 0.374'ten 0.430'a çıktı.
+
+**İkinci fotoğraf seti.** Karar bu setin geliştirme yarısına bırakılmıştı
+(P1-P5 kararı tetiklemiyor, P6 ve P8 fotoğrafı lazımdı). Kâğıdı gri
+turlarla bulunan 148 fotoğrafta ortanca ile üst çeyrek:
+
+| plan | fotoğraf | kararı değişen | ortanca | üst çeyrek |
+|---|---|---|---|---|
+| P1, P2, P3 | 48 | 0 | | birebir aynı |
+| P4 | 17 | 1 | kapı F1 0.807, oda 0.614 | kapı 0.812, oda 0.623 |
+| P5 | 20 | 1 | kapı F1 0.665, oda 0.491 | kapı 0.668, oda 0.490 |
+| P1 buruşuk | 9 | 1 | kapı F1 0.358, oda 0.427 | kapı 0.354, oda 0.434 |
+| P8 yarı buruşuk | 18 | 17 | kapı 68/108 +11, F1 0.727 | 71/108 +6, F1 0.768 |
+| | | | pencere 143/162 +157, F1 0.619 | 146/162 +113, F1 0.694 |
+| P6 | 16 | 12 | pencere ortancası 47.5, oda 34.5 | pencere 28.5, oda 15 |
+| P7 | 18 | 7 | | çarpan en çok 0.005 oynadı |
+
+P6'da kararı değişen 12 fotoğrafın çarpanı ×1.00'dan ×0.61-0.84'e indi.
+Bu, ilk setteki P6 kararıyla uyumlu. P8'de iki fotoğraf belirgin düzeldi
+(birinde kapı 2/6 +4'ten 5/6 +0'a, ötekinde fazla pencere 34'ten 14'e).
+Biri belirgin kötüleşti: çarpan 0.637'den 0.625'e indi, kapı 5/6'dan
+3/6'ya, pencere 9/9'dan 7/9'a. Bu kadar küçük bir oynamanın sonucu böyle
+değiştirmesi kararın kırılgan olduğunu gösteriyor.
+
+**Karar.** Fotoğraf yolunda kapı ölçeği yarıçapların üst çeyreğinden
+(`olcek.KAPI_NICELIK_FOTO` = 0.75). Taramada ortanca. Deney seçenekleri
+`gercek_foto_deney.py --kapi-nicelik`, `olcek_deney.py --kapi-nicelik`.
+
+**Açık, nicelikten bağımsız.** P7'de duvar ölçeği 0.73-0.78, kapı ölçeği
+1.32-1.34, ikisi ters yönde. Kapı ölçeği hesaplanan 7 fotoğrafta karar
+kapıdan (×0.80) ve hepsinde 3 kapı. 11 fotoğrafta yoklamayla da üç kapı
+bulunamıyor, karar duvardan (×1.38-1.47). Sayfa büyüyor ve kapı 0-3. P8'in
+iki fotoğrafında aynı durum (×1.41-1.42, eşyalı kapı 0/6).
+
+Sonuçlar `results/gercek_foto/gercek_foto_q75.csv` ve
+`gercek_foto_burusuk_q75.csv` (her yerde üst çeyrek), `gercek_foto_foto75.csv`
+ve `gercek_foto_burusuk_foto75.csv` (yalnız fotoğrafta),
+`set2_gelistirme_q75.csv` ve `_q50.csv`, `results/stil/stil_foto*_q50.csv` ve
+`_q75.csv`, `results/olcek/olcek_katman_q75.csv`.
+

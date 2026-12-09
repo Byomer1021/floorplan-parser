@@ -28,6 +28,11 @@ olarak (arayüzün tarama varsayılanı) ve sentetik fotoğraftan (``foto_benzet
 Sonuç görüntüleri ``--gorsel`` klasörüne (depo dışında).
 
 Kullanım: uv run python scripts/gercek_foto_deney.py FOTO_KLASÖRÜ BASKI_KLASÖRÜ [--gorsel KLASÖR]
+
+İkinci set (2026-12-09, HEIC, klasör başına bir plan): ``--liste`` ile
+``foto_seti_bol.py``'nin çıktısı verilir, kimlik listeden gelir, buruşuk
+klasörlerde cevap esnek taşınır. ``--bolum test`` yalnız yöntem
+dondurulduktan sonra.
 """
 
 import argparse
@@ -256,7 +261,23 @@ def main() -> None:
     )
     ap.add_argument("--zayif", type=int, default=None, help="foto_ikile histerezis eşiği")
     ap.add_argument("--pay", type=int, default=1, help="histerezisin güçlü çevresi payı")
+    ap.add_argument(
+        "--kapi-nicelik",
+        type=float,
+        default=None,
+        help="fotoğrafta kapı yarıçapı niceliği (olcek.KAPI_NICELIK_FOTO)",
+    )
+    ap.add_argument(
+        "--liste",
+        default="",
+        help="foto_seti_bol.py çıktısı: FOTO altındaki klasör, dosya, sayfa, bölüm",
+    )
+    ap.add_argument(
+        "--bolum", default="gelistirme", help="--liste ile hangi yarı (test: dondurmadan sonra)"
+    )
     a = ap.parse_args()
+    if a.kapi_nicelik is not None:
+        foto_modul.KAPI_NICELIK_FOTO = a.kapi_nicelik
     if a.zayif is not None:
         IKILE.update(zayif=a.zayif, pay=a.pay)
     if a.kose_ayrisma is not None:
@@ -275,97 +296,119 @@ def main() -> None:
     gorsel = Path(a.gorsel) if a.gorsel else None
     if gorsel:
         gorsel.mkdir(parents=True, exist_ok=True)
+    if a.liste:
+        with open(a.liste, encoding="utf-8") as f:
+            kayitlar = [k for k in csv.DictReader(f) if k["bolum"] == a.bolum]
+        isler = [(Path(a.foto) / k["klasor"] / k["dosya"], k) for k in kayitlar]
+    else:
+        isler = [(yol, None) for yol in sorted(Path(a.foto).glob("*.jpg"))]
     satirlar = []
-    for yol in sorted(Path(a.foto).glob("*.jpg")):
+    for yol, kayit in isler:
         gri = gri_yap(foto_oku(yol))
         satir = {"foto": yol.name, "boyut": f"{gri.shape[1]}x{gri.shape[0]}"}
-        kose = kagit_bul(gri)
-        if kose is None:
-            satirlar.append({**satir, "kagit": 0})
-            print(yol.name, "kâğıt bulunamadı", flush=True)
-            continue
-        kenar = np.linalg.norm(np.roll(kose, -1, 0) - kose, axis=1)
-        sayfa, _ = fotograftan_sayfa(gri, kose)
-        elle = [s for p, s in elle_kimlik.items() if p in yol.stem]
-        bu = set(elle) if elle else adaylar
-        ad, r, ortusme = kimlik(sayfa, {k: v for k, v in sablonlar.items() if k in bu})
-        sablon = np.ascontiguousarray(np.rot90(sablonlar[ad], r))
+        if kayit:
+            satir |= {"klasor": kayit["klasor"], "kagit_durum": kayit["kagit"]}
         try:
-            h_hiza, cc, kayma = hizala(sayfa, sablon)
-        except cv2.error:
-            # Kâğıt yanlış bulunduysa sayfa şablona benzemiyor, ECC yakınsamıyor.
-            satirlar.append({**satir, "kagit": 1, "sayfa": ad, "hiza_cc": "yakinsamadi"})
-            print(yol.name, ad, "hizalama yakınsamadı (kâğıt yanlış?)", flush=True)
-            continue
-        if a.esnek:
-            sayfaya, cc_h, cc_a, akis_px = esnek_hizala(sayfa, sablon, h_hiza)
-            satir |= {"cc_homografi": round(cc_h, 3), "cc_akis": round(cc_a, 3)}
-            satir |= {"akis_p95_px": round(akis_px, 1)}
-        else:
-            sayfaya = lambda p, h=h_hiza: homografi_uygula(h, p)
-        t0 = time.perf_counter()
-        s, duz, _, o, st, _ = fotograftan_coz(gri, kose, olcek=True, stil=True, **IKILE)
-        sure = round(time.perf_counter() - t0, 2)
-        m = o.matris if o is not None else np.eye(3)
-        satir |= {
-            "kagit": 1,
-            "kagit_uzun_kenar": round(float(kenar.max())),
-            "sayfa": ad,
-            "donus": r,
-            "ortusme": round(ortusme, 3),
-            "hiza_cc": round(cc, 3),
-            "hiza_kayma_px": round(kayma, 1),
-            "carpan": round(o.carpan if o is not None else 1.0, 3),
-            "stil": None if st is None else st.ad,
-            **ozet(s),
-            "sure_s": sure,
-        }
-        h_png, w_png = sablonlar[ad].shape
-
-        def tasi(p, r=r, w=w_png, h=h_png, m=m, f=sayfaya):
-            return homografi_uygula(m, f(dondur(np.asarray(p, float).reshape(-1, 2), r, w, h)))
-
-        b = bilgi[ad]
-        if b["kaynak"] == "cvc-fp":
-            _, cevap = yukle(cvc[b["ad"]])
-            ct = cevap_tasi(cevap, tasi, duz.shape[::-1], sik=True)
-            satir |= plan_puani(s, ct, maske(ct, "Wall"))
-        elif b["ad"] == "esyali":
-
-            def basili(p, b=b):
-                p = np.asarray(p, float)
-                return np.array(
-                    [
-                        (p[0] - b["kirp_x"]) * b["olcek"] + b["ofset_x"],
-                        (p[1] - b["kirp_y"]) * b["olcek"] + b["ofset_y"],
-                    ]
-                )
-
-            kapi = {k: tasi(basili(v))[0] for k, v in KAPI.items()}
-            pencere = {k: tasi(basili(v))[0] for k, v in PENCERE.items()}
-            tol = 50 * b["olcek"] * satir["carpan"]
-            kd, kf = esle(merkezler(s.kapilar), kapi, tol)
-            pd, pf = esle(merkezler(s.pencereler), pencere, tol)
-            satir |= {"esyali_kapi": f"{kd}/6 +{kf}", "esyali_pencere": f"{pd}/9 +{pf}"}
-        satirlar.append(satir)
-        print(
-            yol.name,
-            ad,
-            f"hiza cc {cc:.2f} kayma {kayma:.0f}",
-            f"çarpan {satir['carpan']:.2f}",
-            f"kapı {satir['kapi']} pencere {satir['pencere']} oda {satir['oda']}",
-            {
-                k: satir.get(k)
-                for k in ("kapi_dogru", "pencere_dogru", "oda_dogru", "duvar_maske_iou")
+            kose = kagit_bul(gri)
+            if kose is None:
+                satirlar.append({**satir, "kagit": 0})
+                print(yol.name, "kâğıt bulunamadı", flush=True)
+                continue
+            kenar = np.linalg.norm(np.roll(kose, -1, 0) - kose, axis=1)
+            sayfa, _ = fotograftan_sayfa(gri, kose)
+            if kayit:
+                elle = [kayit["sayfa"]]
+            else:
+                elle = [s for p, s in elle_kimlik.items() if p in yol.stem]
+            bu = set(elle) if elle else adaylar
+            ad, r, ortusme = kimlik(sayfa, {k: v for k, v in sablonlar.items() if k in bu})
+            sablon = np.ascontiguousarray(np.rot90(sablonlar[ad], r))
+            try:
+                h_hiza, cc, kayma = hizala(sayfa, sablon)
+            except cv2.error:
+                # Kâğıt yanlış bulunduysa sayfa şablona benzemiyor, ECC yakınsamıyor.
+                satirlar.append({**satir, "kagit": 1, "sayfa": ad, "hiza_cc": "yakinsamadi"})
+                print(yol.name, ad, "hizalama yakınsamadı (kâğıt yanlış?)", flush=True)
+                continue
+            if a.esnek or (kayit and kayit["kagit"] != "duz"):
+                sayfaya, cc_h, cc_a, akis_px = esnek_hizala(sayfa, sablon, h_hiza)
+                satir |= {"cc_homografi": round(cc_h, 3), "cc_akis": round(cc_a, 3)}
+                satir |= {"akis_p95_px": round(akis_px, 1)}
+            else:
+                sayfaya = lambda p, h=h_hiza: homografi_uygula(h, p)
+            t0 = time.perf_counter()
+            s, duz, _, o, st, _ = fotograftan_coz(gri, kose, olcek=True, stil=True, **IKILE)
+            sure = round(time.perf_counter() - t0, 2)
+            m = o.matris if o is not None else np.eye(3)
+            satir |= {
+                "kagit": 1,
+                "kagit_uzun_kenar": round(float(kenar.max())),
+                "sayfa": ad,
+                "donus": r,
+                "ortusme": round(ortusme, 3),
+                "hiza_cc": round(cc, 3),
+                "hiza_kayma_px": round(kayma, 1),
+                "carpan": round(o.carpan if o is not None else 1.0, 3),
+                "kapi_olcegi": None if o is None or o.kapi is None else round(o.kapi, 3),
+                "duvar_olcegi": None if o is None or o.olcek is None else round(o.olcek, 3),
+                "stil": None if st is None else st.ad,
+                **ozet(s),
+                "sure_s": sure,
             }
-            if b["kaynak"] == "cvc-fp"
-            else satir.get("esyali_kapi", "") + " " + satir.get("esyali_pencere", ""),
-            f"{sure} s",
-            flush=True,
-        )
-        if gorsel:
-            g = sonuc_goruntusu(Sonuc(duz, s, kose, "auto", sure, o, st))
-            cv2.imwrite(str(gorsel / f"{yol.stem}_{ad}.jpg"), cv2.cvtColor(g, cv2.COLOR_RGB2BGR))
+            h_png, w_png = sablonlar[ad].shape
+
+            def tasi(p, r=r, w=w_png, h=h_png, m=m, f=sayfaya):
+                return homografi_uygula(m, f(dondur(np.asarray(p, float).reshape(-1, 2), r, w, h)))
+
+            b = bilgi[ad]
+            if b["kaynak"] == "cvc-fp":
+                _, cevap = yukle(cvc[b["ad"]])
+                ct = cevap_tasi(cevap, tasi, duz.shape[::-1], sik=True)
+                satir |= plan_puani(s, ct, maske(ct, "Wall"))
+            elif b["ad"] == "esyali":
+
+                def basili(p, b=b):
+                    p = np.asarray(p, float)
+                    return np.array(
+                        [
+                            (p[0] - b["kirp_x"]) * b["olcek"] + b["ofset_x"],
+                            (p[1] - b["kirp_y"]) * b["olcek"] + b["ofset_y"],
+                        ]
+                    )
+
+                kapi = {k: tasi(basili(v))[0] for k, v in KAPI.items()}
+                pencere = {k: tasi(basili(v))[0] for k, v in PENCERE.items()}
+                tol = 50 * b["olcek"] * satir["carpan"]
+                kd, kf = esle(merkezler(s.kapilar), kapi, tol)
+                pd, pf = esle(merkezler(s.pencereler), pencere, tol)
+                satir |= {"esyali_kapi": f"{kd}/6 +{kf}", "esyali_pencere": f"{pd}/9 +{pf}"}
+            satirlar.append(satir)
+            print(
+                yol.name,
+                ad,
+                f"hiza cc {cc:.2f} kayma {kayma:.0f}",
+                f"çarpan {satir['carpan']:.2f}",
+                f"kapı {satir['kapi']} pencere {satir['pencere']} oda {satir['oda']}",
+                {
+                    k: satir.get(k)
+                    for k in ("kapi_dogru", "pencere_dogru", "oda_dogru", "duvar_maske_iou")
+                }
+                if b["kaynak"] == "cvc-fp"
+                else satir.get("esyali_kapi", "") + " " + satir.get("esyali_pencere", ""),
+                f"{sure} s",
+                flush=True,
+            )
+            if gorsel:
+                g = sonuc_goruntusu(Sonuc(duz, s, kose, "auto", sure, o, st))
+                cv2.imwrite(
+                    str(gorsel / f"{yol.stem}_{ad}.jpg"), cv2.cvtColor(g, cv2.COLOR_RGB2BGR)
+                )
+        except Exception as e:  # noqa: BLE001
+            # Tek fotoğraftaki hata koşuyu durdurmasın. Kayda geçer: arayüzde
+            # de aynı fotoğraf hata verir.
+            satirlar.append({**satir, "hata": f"{type(e).__name__}: {e}"[:200]})
+            print(yol.name, "HATA", type(e).__name__, e, flush=True)
+
     for ad, b in bilgi.items():
         if b["kaynak"] == "cvc-fp" and not a.referanssiz:
             satirlar += referans(ad, pngler[ad], cvc[b["ad"]])

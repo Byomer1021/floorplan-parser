@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from floorplan_parser.akis import PlanSonucu, plani_coz
-from floorplan_parser.olcek import ALT_FOTO, Olcek, olcek_karari, olcekle
+from floorplan_parser.olcek import ALT_FOTO, KAPI_NICELIK_FOTO, Olcek, olcek_karari, olcekle
 from floorplan_parser.renk import Renk, renk_uygula
 from floorplan_parser.stil import Stil, foto_duvar_doldur
 
@@ -51,11 +51,22 @@ _KOSE_AYRISMA = 60.0
 
 
 def kose_sirala(kose: np.ndarray) -> np.ndarray:
-    """Dört noktayı sol üst, sağ üst, sağ alt, sol alt sırasına koyar
-    (kâğıt 45 dereceden az dönmüşse doğru)."""
+    """Dört noktayı sol üst, sağ üst, sağ alt, sol alt sırasına koyar.
+
+    x+y ve y-x'in en küçüğü ve en büyüğüyle. Kâğıt karede 45 dereceye yakın
+    dönmüşse aynı nokta iki kez seçilebiliyor (ikinci gerçek fotoğraf
+    setinde kâğıt bulma bu yüzden çöktü). O zaman noktalar merkez çevresinde
+    açıya göre, görüntüde saat yönünde dizilir, x+y'si en küçük olandan
+    başlanır. Kural dört ayrı nokta verdiyse sıra eskisiyle aynı."""
     kose = np.asarray(kose, np.float64).reshape(4, 2)
     toplam, fark = kose.sum(1), kose[:, 1] - kose[:, 0]
-    return kose[[np.argmin(toplam), np.argmin(fark), np.argmax(toplam), np.argmax(fark)]]
+    sira = [np.argmin(toplam), np.argmin(fark), np.argmax(toplam), np.argmax(fark)]
+    if len(set(sira)) == 4:
+        return kose[sira]
+    merkez = kose.mean(0)
+    dongu = list(np.argsort(np.arctan2(kose[:, 1] - merkez[1], kose[:, 0] - merkez[0])))
+    bas = dongu.index(np.argmin(toplam))
+    return kose[dongu[bas:] + dongu[:bas]]
 
 
 def _dogru_kesisimi(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -436,8 +447,8 @@ def fotograftan_coz(
     """Fotoğraf → (PlanSonucu, sayfa, H, ölçek, duvar stili, renk). Sonuç
     sayfa koordinatında, H fotoğraf koordinatını sayfaya taşır. ``olcek``:
     ölçek normalleştirme (K-014), sayfa ve H ölçeklenmiş sayfanın. Akış önce
-    özgün ölçekte çalışır, kapılara bakılır (``olcek.olcek_karari``),
-    ölçekleme gerekirse bir kez daha.
+    özgün ölçekte çalışır, kapılara bakılır (``olcek.olcek_karari``, kapı
+    yarıçaplarının üst çeyreği), ölçekleme gerekirse bir kez daha.
     ``oranini_koru``: ``duzelt``'e (elle işaretlenen köşeler için).
     ``stil``: taralı ve çift çizgili duvar boyanır (``stil.duvar_doldur``,
     K-011). Boyandıysa ölçek normalleştirme atlanır.
@@ -469,7 +480,7 @@ def fotograftan_coz(
     s = coz(sayfa)
     if not olcek:
         return s, sayfa, hom, None, st, rk
-    o = olcek_karari(sayfa, s, coz, alt=ALT_FOTO)
+    o = olcek_karari(sayfa, s, coz, alt=ALT_FOTO, nicelik=KAPI_NICELIK_FOTO)
     if o.carpan == 1.0:
         return s, sayfa, hom, o, st, rk
     sayfa = olcekle(sayfa, o.carpan)
