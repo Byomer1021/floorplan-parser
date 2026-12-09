@@ -81,6 +81,15 @@ def gri_yap(goruntu: np.ndarray) -> np.ndarray:
     return g.astype(np.uint8)
 
 
+def rgb_yap(goruntu: np.ndarray) -> np.ndarray | None:
+    """RGB ya da RGBA görüntüden RGB uint8, gri görüntüde None. Kâğıt
+    bulmanın renk turu için (``foto.kagit_bul``)."""
+    g = np.asarray(goruntu)
+    if g.ndim != 3 or g.shape[2] < 3:
+        return None
+    return g[..., :3].astype(np.uint8)
+
+
 def _kucult(g: np.ndarray, uzun: int) -> tuple[np.ndarray, float]:
     k = min(1.0, uzun / max(g.shape[:2]))
     if k == 1.0:
@@ -156,7 +165,7 @@ def coz(
     if tiklanan and len(tiklanan) == 4:
         kose, kaynak = kose_sirala(np.array(tiklanan, np.float64)), ELLE
     else:
-        kose, kaynak = kagit_bul(gri), OTOMATIK
+        kose, kaynak = kagit_bul(gri, renkli=rgb_yap(foto)), OTOMATIK
         if kose is None:
             raise ValueError("paper not found: click its four corners on the photo")
     s, sayfa, _, o, st, _ = fotograftan_coz(
@@ -433,7 +442,7 @@ def uygulama():
         if tarama:
             g, k = onizleme(foto, None, [])
             return g, [], k, "Scan mode: the whole image is used as the page."
-        kose = kagit_bul(gri_yap(foto))
+        kose = kagit_bul(gri_yap(foto), renkli=rgb_yap(foto))
         g, k = onizleme(foto, kose, [])
         mesaj = (
             "Paper found (green). Click four corners on the image to override."

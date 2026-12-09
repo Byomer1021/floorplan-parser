@@ -5,7 +5,8 @@ sayfaya çevrilir (kararlar K-010). Kâğıt düz bir yüzey olduğu için açı
 fotoğrafı tek bir homografi düzeltir. Bütün adımlar klasik: eşikleme,
 morfoloji, kontur, doğru uydurma, homografi. Öğrenilmiş model yok (K-002).
 
-Varsayım: kâğıt masadan açık renkli ve dört köşesi fotoğrafın içinde. Kâğıt
+Varsayım: kâğıt masadan açık ya da renkçe ayrı (renksiz kâğıt, renkli masa,
+``kagit_bul``'un renk turu) ve dört köşesi fotoğrafın içinde. Kâğıt
 boyutu A4 kabul edilir ve sayfa 300 dpi'a (CVC-FP taramalarının ölçeği)
 düzeltilir. Başka boyutta kâğıt ya da başka ölçekte çizim için
 ``fotograftan_coz(..., olcek=True)`` (``olcek.normallestir``, K-014).
@@ -48,6 +49,11 @@ _YEREL_ACI = 25.0
 _KENAR_KIVRIK = 6.0
 _BASAMAK_YOK = 2.0
 _KOSE_AYRISMA = 60.0
+# Renk turu (olcumler §32). Krem bahçe masasında, parlamada ya da beyaz
+# yüzeyde kâğıt griden ayrılmıyor. Kâğıt renksiz, masa çoğunlukla değil. Lab
+# kroması bu çarpanla gri seviyeye ölçeklenir, kenarı gri kenara eklenir. 3 ile
+# 4 aynı sonucu verdi, 6 daha az kâğıt buldu.
+_KROMA_CARPAN = 4.0
 
 
 def kose_sirala(kose: np.ndarray) -> np.ndarray:
@@ -83,13 +89,27 @@ def _parlak_bolge(kucuk: np.ndarray) -> np.ndarray:
     return cv2.morphologyEx(acik, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
 
 
-def _kenarla_kapali_bolge(kucuk: np.ndarray, genis: int = 5) -> np.ndarray:
+def _kroma(kucuk_rgb: np.ndarray) -> np.ndarray:
+    """Lab kroması (a ve b'nin 128'den uzaklığı) ``_KROMA_CARPAN`` ile gri
+    seviyeye ölçekli. Renksiz kâğıt koyu, renkli masa açık çıkar."""
+    lab = cv2.cvtColor(kucuk_rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    kroma = np.hypot(lab[..., 1] - 128, lab[..., 2] - 128) * _KROMA_CARPAN
+    return np.clip(kroma, 0, 255).astype(np.uint8)
+
+
+def _kenarla_kapali_bolge(
+    kucuk: np.ndarray, genis: int = 5, kroma: np.ndarray | None = None
+) -> np.ndarray:
     """Kenarlarla çevrili bölge: Canny kenarları kalınlaştırılır, görüntünün
     çerçevesinden kenara çarpmadan ulaşılabilen her yer masa sayılır, gerisi
     kâğıt. Masa bir yerde kâğıttan parlaksa Otsu kâğıdı masaya sızdırır. Kâğıdın
     kenarı ise ışıktan bağımsız güçlü bir basamak. ``genis``: kalınlaştırma
-    çekirdeği, kâğıt kenarındaki boşluğu kapatır."""
+    çekirdeği, kâğıt kenarındaki boşluğu kapatır. ``kroma`` verilirse
+    (``_kroma``) onun Canny kenarları da eklenir: griyle aynı parlaklıktaki
+    renkli masada kâğıdın sınırı ancak böyle kapanıyor."""
     kenar = cv2.Canny(kucuk, 20, 60)
+    if kroma is not None:
+        kenar |= cv2.Canny(kroma, 20, 60)
     kenar = cv2.dilate(kenar, np.ones((genis, genis), np.uint8))
     _, etiket = cv2.connectedComponents((kenar == 0).astype(np.uint8), connectivity=4)
     cerceve = np.unique(np.concatenate([etiket[0], etiket[-1], etiket[:, 0], etiket[:, -1]]))
@@ -117,7 +137,7 @@ def _en_buyuk_ic_bilesen(maske: np.ndarray, en_az: float = 0.1) -> np.ndarray | 
     return None if en_iyi is None else (etiket == en_iyi).astype(np.uint8)
 
 
-def kagit_bul(gri: np.ndarray) -> np.ndarray | None:
+def kagit_bul(gri: np.ndarray, renkli: np.ndarray | None = None) -> np.ndarray | None:
     """Kâğıdın dört köşesi (sol üst, sağ üst, sağ alt, sol alt, x y), yoksa None.
 
     Küçültülmüş ve bulanıklaştırılmış görüntüde kâğıt bölgesi (önce parlaklık,
@@ -140,6 +160,13 @@ def kagit_bul(gri: np.ndarray) -> np.ndarray | None:
     kenar yolu kalın kenarla (boşluklu kâğıt kenarı) bir kez daha denenir. Düz
     kâğıdın gerçek ve sentetik fotoğraflarında bu eklerin hiçbiri devreye
     girmiyor, köşeler aynı.
+
+    ``renkli`` (aynı boyutta RGB) verilirse ve bütün turlar boş dönerse renk
+    turu (olcumler §32): kenar yolu, kenarlara Lab kromasının kenarı eklenerek
+    (``_kroma``) bir kez ince, bir kez kalın kenarla. Krem ya da beyaz masada
+    kâğıt griden ayrılmıyordu: ikinci fotoğraf setinin geliştirme yarısında
+    192 fotoğrafın 44'ünde kâğıt bulunamadı, renk turu 27'sini buldu. Kâğıdı
+    gri turlarda bulunan fotoğrafa dokunmaz.
     """
     h, w = gri.shape
     k = _KUCUK / max(h, w)
@@ -149,22 +176,47 @@ def kagit_bul(gri: np.ndarray) -> np.ndarray | None:
     turlar = [(en_az, m, 0) for en_az in (0.1, 0.05) for m in maskeler]
     turlar.append((0.05, _kenarla_kapali_bolge(kucuk, genis=9), 2))
     for en_az, m, buyut in turlar:
-        b = _en_buyuk_ic_bilesen(m, en_az)
-        if b is None or _katilik(b) < _KATILIK:
-            continue
-        if buyut:
-            # Kalın kenar bölgeyi içeri çeker, iyileştirmenin arama bandına
-            # sığması için geri büyütülür.
-            b = cv2.dilate(b, np.ones((2 * buyut + 1, 2 * buyut + 1), np.uint8))
-        d = _dortgen(b)
-        if d is not None:
-            kose, kaba, noktalar = d
-            yerel = [
-                (c / k, yonler, [u / k for u in uz])
-                for c, yonler, uz in _yerel_dogrular(noktalar, kaba)
-            ]
-            return _kose_iyilestir(gri, kose / k, yerel=yerel)
+        kose = _bilesenden_kose(gri, m, en_az, buyut, k)
+        if kose is not None:
+            return kose
+    if renkli is None:
+        return None
+    renkli = np.asarray(renkli)[..., :3]
+    if renkli.shape[:2] != gri.shape:
+        raise ValueError("renkli ile gri aynı boyutta olmalı")
+    kucuk_rgb = cv2.resize(renkli, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    kroma = _kroma(cv2.GaussianBlur(kucuk_rgb, (0, 0), 2))
+    # Köşeler griyle iyileştirilir. Gri eksi kroma görüntüsüyle iyileştirme
+    # denendi: renk turunun 27 gerçek fotoğrafında hizalama kayması ortancası
+    # 45.3 yerine 44.0 piksel, fark yok (olcumler §32).
+    for genis, buyut in ((5, 0), (9, 2)):
+        m = _kenarla_kapali_bolge(kucuk, genis=genis, kroma=kroma)
+        kose = _bilesenden_kose(gri, m, 0.05, buyut, k)
+        if kose is not None:
+            return kose
     return None
+
+
+def _bilesenden_kose(
+    gri: np.ndarray, m: np.ndarray, en_az: float, buyut: int, k: float
+) -> np.ndarray | None:
+    """Bir turun maskesinden köşeler (``kagit_bul``), olmazsa None. ``k``
+    küçültme oranı, köşeler tam çözünürlükte iyileştirilir."""
+    b = _en_buyuk_ic_bilesen(m, en_az)
+    if b is None or _katilik(b) < _KATILIK:
+        return None
+    if buyut:
+        # Kalın kenar bölgeyi içeri çeker, iyileştirmenin arama bandına
+        # sığması için geri büyütülür.
+        b = cv2.dilate(b, np.ones((2 * buyut + 1, 2 * buyut + 1), np.uint8))
+    d = _dortgen(b)
+    if d is None:
+        return None
+    kose, kaba, noktalar = d
+    yerel = [
+        (c / k, yonler, [u / k for u in uz]) for c, yonler, uz in _yerel_dogrular(noktalar, kaba)
+    ]
+    return _kose_iyilestir(gri, kose / k, yerel=yerel)
 
 
 def _katilik(maske: np.ndarray) -> float:

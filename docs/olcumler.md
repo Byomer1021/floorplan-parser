@@ -2205,3 +2205,117 @@ ve `gercek_foto_burusuk_foto75.csv` (yalnız fotoğrafta),
 `set2_gelistirme_q75.csv` ve `_q50.csv`, `results/stil/stil_foto*_q50.csv` ve
 `_q75.csv`, `results/olcek/olcek_katman_q75.csv`.
 
+## §32 İkinci fotoğraf seti: köşe sıralama ve kâğıt bulmada renk turu (2026-12-10)
+
+**Set.** 381 HEIC fotoğraf, plan başına bir klasör: P1 düz (26), P1 buruşuk
+(39), P2-P7 (40-50), P8 yarı buruşuk (51). Masa, ışık, açı ve uzaklık
+farklı. Zemin krem çıtalı bir masa, ahşap masa, desenli örtü ya da kumaş.
+İçeriğe bakmadan bölündü (`scripts/foto_seti_bol.py`): her klasörde dosya
+adı sırasıyla bir geliştirme, bir test. 192 geliştirme, 189 test
+(`results/gercek_foto/foto_seti_bolum.csv`). Test yarısı yöntem 15
+Aralık'ta dondurulunca bir kez koşulacak. Sınır: ardışık çekimler
+birbirine benziyor, iki yarı tam bağımsız değil.
+
+**Köşe sıralama hatası.** İlk koşu bir P1 fotoğrafında tekil matrisle
+çöktü. Kâğıt karede 45 dereceye yakın dönmüştü. `kose_sirala` köşeleri x+y
+ve y-x'in en küçüğü ve en büyüğüyle sıralıyor. Burada aynı noktayı hem sol
+üst hem sol alt seçti, kenar sıfır uzunlukta kaldı. Arayüzde de aynı
+fotoğraf hata verirdi. Düzeltme: kural dört ayrı nokta vermezse noktalar
+merkez çevresinde açıya göre dizilir. 430 sentetik fotoğrafta ve örnek evin
+10 fotoğrafında köşeler eskisiyle birebir. Eski 24 düz ve 8 buruşuk gerçek
+fotoğrafın sonuçları da.
+
+**Kâğıt bulunamıyor.** Geliştirme yarısında 192 fotoğrafın 44'ünde kâğıt
+bulunamadı (yüzde 23). Hepsinde kâğıt gözle açıkça görünüyor.
+
+| P1 | P1 buruşuk | P2 | P3 | P4 | P5 | P6 | P7 | P8 yarı buruşuk |
+|---|---|---|---|---|---|---|---|---|
+| 3/13 | 10/20 | 5/24 | 4/23 | 3/20 | 5/25 | 4/20 | 3/21 | 7/26 |
+
+44'ünün hepsinde parlaklık bölgesi kareye değiyor, yani masaya sızmış.
+Kenar yolunda kâğıdın sınırı kapanmıyor. Krem masada, parlamada ve beyaz
+yüzeyde kâğıdın gri basamağı ya hiç yok ya da birkaç gri seviye. Kenar
+orada kopuyor, masa kâğıdın içine akıyor. Sert gölgeler de sınırı kesiyor.
+
+**Renk turu.** Kâğıt renksiz, masa çoğunlukla değil. Lab kromasının (a ve
+b'nin 128'den uzaklığı) 4 katı gri seviye gibi alınır, Canny kenarı gri
+kenara eklenir. Gerisi kenar yolunun aynısı: bir kez ince, bir kez kalın
+kenarla. Yalnız eski turların hepsi boş dönerse ve renkli görüntü
+verildiyse çalışır (`kagit_bul(gri, renkli=...)`). Kâğıdı gri turlarda
+bulunan fotoğrafa dokunmaz.
+
+Önce kroma maskesi denendi, bırakıldı. Otsu ile renksiz bölge alındı,
+siyah sandalye ve gölge de renksiz olduğu için parlaklık şartı eklendi.
+Kâğıt ince köprülerle kareye değen başka renksiz bölgelere bağlanıyordu,
+artan boyutta açma denendi. 44'ün 22-24'ünü buldu ama 4-10'unda köşe
+kâğıda yapışan bir çıkıntıya (parlama, gölge, çıta arası) çekildi. Büyük
+kare açma döndürülmüş kâğıdın köşelerini de kırpıyor, kaba dörtgen kenarın
+ortasında gerçek sınırdan 25-30 piksel içeride kalıyor.
+
+Renk turu 44'ün 27'sini buldu. Gözle 27'si de doğru. Düzeltilmiş sayfa
+baskı şablonuna hizalandı:
+
+| fotoğraf | sayı | hizalama cc ortancası | köşe kayması ortancası (px) |
+|---|---|---|---|
+| P1-P5 düz, gri turla | 85 | 0.989 | 56.1 |
+| P1-P5 düz, renk turuyla | 16 | 0.988 | 43.2 |
+
+Buruşuk P1'in renk turuyla bulunan iki fotoğrafında cc 0.77 ve 0.73. Gri
+turla bulunan buruşuk P1'lerde 0.13-0.72, buruşuk kâğıt düzlem değil.
+
+Kroma çarpanı 3 ve 4 aynı sonucu verdi, 6 daha az kâğıt buldu. Köşeyi gri
+eksi kroma görüntüsünde iyileştirmek de denendi, 27 fotoğrafta köşe
+kayması ortancası 45.3 yerine 44.0 piksel. Fark yok, gri kaldı.
+
+Renk turu tek başına, kâğıdı gri turlarla bulunan 148 fotoğrafta da
+çalıştırıldı. 141'inde dörtgen verdi. 95'i eski köşelere 5 pikselden yakın,
+27'si 20 pikselden uzak. Uzak olanların çoğunda iki dörtgen küçük ölçekte
+üst üste. Üçünde eski yol yanlış: P8'in bir fotoğrafında kâğıdın altında
+ince bir şerit buluyor, P4'ün ikisinde hizalama cc 0.25 ve 0.14. Renk turu
+sona eklendiği için bunlara dokunmuyor.
+
+**Tam koşu.** Kâğıdı renk turuyla bulunan 27 fotoğraf akıştan geçirildi:
+
+| | kapı F1 | pencere F1 | oda F1 | kenar F1 | duvar IoU |
+|---|---|---|---|---|---|
+| P1-P5 düz, gri turla (85) | 0.782 | 0.686 | 0.622 | 0.299 | 0.718 |
+| P1-P5 düz, renk turuyla (16) | 0.804 | 0.734 | 0.593 | 0.379 | 0.810 |
+
+Renk turunun fotoğrafları öbürlerinden kötü çözülmüyor. Geliştirme
+yarısının tamamında kâğıdı bulunan fotoğraf 148'den 175'e çıktı. Kalan 17:
+P1 buruşuk 8, P8 yarı buruşuk 4, P1, P2, P3, P5, P6'da birer. Buruşuk
+kâğıdın çoğunda bileşenin katılığı 0.85 sınırının altında kalıyor.
+Arayüzde kullanıcı dört köşeye tıklayabiliyor.
+
+Bu 27 fotoğrafta ortanca ile üst çeyrek (§31) arasında belirgin fark bir
+P6 fotoğrafında (çarpan ×1.00'dan ×0.77'ye, kapı, pencere, oda 35/78/47'den
+26/49/14'e) ve bir P8 fotoğrafında (kapı 4/6'dan 3/6'ya). P8'in renk
+turuyla bulunan bir fotoğrafı da §31'deki P7 durumuna düştü (×1.42, kapı
+0/6).
+
+Geliştirme yarısının son durumu (üst çeyrek, renk turu):
+
+| plan | çözülen | kapı F1 | pencere F1 | oda F1 |
+|---|---|---|---|---|
+| P1 | 12/13 | 0.806 | 0.731 | 0.816 |
+| P1 buruşuk | 11/20 | 0.394 | 0.217 | 0.468 |
+| P2 | 23/24 | 0.800 | 0.680 | 0.576 |
+| P3 | 22/23 | 0.845 | 0.780 | 0.692 |
+| P4 | 20/20 | 0.824 | 0.604 | 0.622 |
+| P5 | 24/25 | 0.668 | 0.663 | 0.492 |
+| P8 yarı buruşuk | 21/26 | 0.735 (79/126 +10) | 0.671 (165/189 +138) | |
+
+P1 buruşukta bir, P8'de bir fotoğrafta hizalama yakınsamadı. P6 ve P7'nin
+doğru cevabı yok. P6'da sayılar hâlâ çok oynak (kapı 8-31, pencere 6-66).
+
+**Uygulama.** `foto.kagit_bul(gri, renkli=None)`, `foto._kroma`,
+`_kenarla_kapali_bolge(..., kroma=...)`. Arayüz yüklenen fotoğrafın RGB'sini
+veriyor (`arayuz.rgb_yap`). `gercek_foto_deney.py` kâğıdın hangi turda
+bulunduğunu `kagit_turu` sütununa yazıyor. Testler: krem masada kâğıtla
+aynı parlaklıkta bir şerit (gri turlar boş, renk turu 3.7 pikselde),
+gri turda bulunan kâğıda renk turunun dokunmadığı, köşe sıralamanın 45
+derecede iki test.
+
+Sonuçlar `results/gercek_foto/set2_renk44_q75.csv` ve `_q50.csv` (44
+fotoğraf), `set2_gelistirme_renk_q75.csv` ve `_q50.csv` (192 fotoğraf, renk
+turuyla güncel).

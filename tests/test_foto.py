@@ -183,6 +183,44 @@ def test_masaya_sizan_parlak_bolge_atlanir():
     assert kose_hatasi(kose, gercek) < 4
 
 
+def _krem_masada_kagit() -> tuple[np.ndarray, np.ndarray]:
+    # Krem masa soldan sağa açılıyor, bir yerde kâğıtla aynı gri seviyede
+    # (olcumler §32). Orada kâğıdın gri basamağı yok, Otsu kâğıdı masanın açık
+    # yarısına bağlıyor. Masa sarımsı, kâğıt renksiz.
+    h, w = 1500, 1200
+    v = np.linspace(205, 245, w)[None, :].repeat(h, 0)
+    rgb = np.clip(np.stack([v + 15, v + 5, v - 60], axis=2), 0, 255).astype(np.uint8)
+    gercek = np.array([[300, 350], [950, 330], [970, 1180], [280, 1200]], float)
+    cv2.fillPoly(rgb, [gercek.astype(np.int32)], (230, 230, 230))
+    cizim = np.array([[450, 600], [800, 600], [800, 950], [450, 950], [450, 700]], np.int32)
+    cv2.polylines(rgb, [cizim], False, (30, 30, 30), 8)  # kapalı değil, oda gibi bölge açmasın
+    return cv2.GaussianBlur(rgb, (0, 0), 1.5), gercek
+
+
+def test_renk_turu_kremle_ayni_parlak_kagidi_bulur():
+    rgb, gercek = _krem_masada_kagit()
+    gri = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    assert kagit_bul(gri) is None
+    kose = kagit_bul(gri, renkli=rgb)
+    assert kose is not None
+    # Köşe griyle iyileştiriliyor, sağ alt köşede gri basamak 7 seviye: 3.7 px.
+    assert kose_hatasi(kose, gercek) < 5
+
+
+def test_renk_turu_gri_turda_bulunan_kagida_dokunmaz():
+    f = foto_uret(_sayfa(), FotoAyar(egim=30, tohum=1))
+    rgb = np.repeat(f.goruntu[..., None], 3, axis=2)
+    rgb[..., 0] = np.clip(rgb[..., 0].astype(int) + 40, 0, 255)  # renk turu çalışsa farklı görürdü
+    assert np.array_equal(kagit_bul(f.goruntu, renkli=rgb), kagit_bul(f.goruntu))
+
+
+def test_renkli_boyutu_farkliysa_hata():
+    rgb, _ = _krem_masada_kagit()
+    gri = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    with pytest.raises(ValueError):
+        kagit_bul(gri, renkli=rgb[:-1])
+
+
 def test_kagit_yoksa_none():
     rng = np.random.default_rng(1)
     g = np.clip(rng.normal(140, 8, (2000, 1200)), 0, 255).astype(np.uint8)

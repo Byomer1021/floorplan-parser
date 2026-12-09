@@ -112,7 +112,7 @@ Masadaki bir planın açılı telefon fotoğrafı, akıştan önce taranmış sa
 
 | # | Adım | Yöntem | Modül |
 |---|---|---|---|
-| F1 | Kâğıdı bul | Otsu ya da Canny ile kâğıt bölgesi, dörtgen, kenar kesitiyle köşe iyileştirme | `foto` |
+| F1 | Kâğıdı bul | Otsu ya da Canny ile kâğıt bölgesi (olmazsa Lab kroması kenarıyla), dörtgen, kenar kesitiyle köşe iyileştirme | `foto` |
 | F2 | Perspektif | dört köşeden homografi, A4 300 dpi | `foto` |
 | F3 | Işık | kâğıt parlaklığına bölme (flat-field) | `foto` |
 | F4 | İkileme | kâğıttan 50 gri seviye koyu her piksel mürekkep, duvar maskesi Otsu ile kırpılır | `foto` |
@@ -134,8 +134,20 @@ kenar köşeyi kaydırıyordu, köşe artık kıvrık kenarda köşeye yakın ke
 parçasından bulunuyor (K-010 ek 3). Kâğıt 8 fotoğrafın hepsinde bulunuyor.
 Buruşuk P1'de kapı F1 0.758, pencere 0.610, oda 0.829 (aynı planın düz
 fotoğrafında 0.853 / 0.765 / 0.892). Eşyalı planda sonuç kötü: kırışık
-izleri pencere sayılıyor, ölçek kararı kayıyor. Açık.
+izleri pencere sayılıyor, ölçek kararı kayıyor. Kırışık izi açık, ölçek
+kararı aşağıdaki değişiklikle iyileşti.
 [olcumler §28](docs/olcumler.md)
+
+İkinci set: 8 plan, 381 fotoğraf, farklı masa, ışık ve açı. İçeriğe
+bakmadan ikiye bölündü, test yarısı yöntem dondurulana kadar kapalı.
+Geliştirme yarısının 192 fotoğrafının 44'ünde kâğıt bulunamıyordu. Krem
+masada ve parlamada kâğıt griden ayrılmıyor. Gri turlar boş dönerse kâğıt
+artık Lab kromasının kenarıyla bir kez daha aranıyor (renksiz kâğıt,
+renkli masa), 44'ün 27'si bulunuyor. Fotoğrafta kapı ölçeği yarıçapların
+üst çeyreğinden alınıyor (K-014 ek 4). Mobilya kavisleri ve kopuk yaylar
+ortancayı aşağı çekiyordu. Yarı buruşuk eşyalı planda kapı F1 0.727'den
+0.768'e, pencere 0.619'dan 0.694'e çıktı.
+[olcumler §31, §32](docs/olcumler.md)
 
 ### Arayüz
 

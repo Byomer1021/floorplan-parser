@@ -49,7 +49,7 @@ from esyali_deney import KAPI, PENCERE
 from scipy.ndimage import map_coordinates
 
 import floorplan_parser.foto as foto_modul
-from floorplan_parser.arayuz import Sonuc, coz, foto_oku, gri_yap, sonuc_goruntusu
+from floorplan_parser.arayuz import Sonuc, coz, foto_oku, gri_yap, rgb_yap, sonuc_goruntusu
 from floorplan_parser.cvcfp import maske, ornekler, yukle
 from floorplan_parser.degerlendirme import plan_puani
 from floorplan_parser.foto import (
@@ -304,16 +304,22 @@ def main() -> None:
         isler = [(yol, None) for yol in sorted(Path(a.foto).glob("*.jpg"))]
     satirlar = []
     for yol, kayit in isler:
-        gri = gri_yap(foto_oku(yol))
+        rgb = foto_oku(yol)
+        gri = gri_yap(rgb)
         satir = {"foto": yol.name, "boyut": f"{gri.shape[1]}x{gri.shape[0]}"}
         if kayit:
             satir |= {"klasor": kayit["klasor"], "kagit_durum": kayit["kagit"]}
         try:
-            kose = kagit_bul(gri)
+            # Önce yalnız gri turlar: kâğıdın renk turunda bulunduğu kaydedilsin.
+            # İkinci çağrı gri turları yineler, sonuç uygulamanınkiyle aynı.
+            kose, tur = kagit_bul(gri), "gri"
+            if kose is None:
+                kose, tur = kagit_bul(gri, renkli=rgb_yap(rgb)), "renk"
             if kose is None:
                 satirlar.append({**satir, "kagit": 0})
                 print(yol.name, "kâğıt bulunamadı", flush=True)
                 continue
+            satir["kagit_turu"] = tur
             kenar = np.linalg.norm(np.roll(kose, -1, 0) - kose, axis=1)
             sayfa, _ = fotograftan_sayfa(gri, kose)
             if kayit:
