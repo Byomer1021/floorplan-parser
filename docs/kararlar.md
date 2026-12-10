@@ -450,6 +450,15 @@ kenar piksellerinin kendisi de bölgeye katılıyor. Gerçek fotoğrafta
 çerçevede hep kenar var. Düzeltmek 9 sentetik fotoğrafta köşeyi 0.2-0.6
 piksel oynatıyordu, çalışan yolu değiştirmemek için dokunulmadı.
 
+**Ek 4 (2026-12-10, kâğıt biçimi, [olcumler §33](olcumler.md)):** çıtalı
+masada bir fotoğrafta gri tur masanın bir çıtasını kâğıt sandı. Bulunan
+dörtgenin karşılıklı kenar ortalamaları oranı 13.6. Karar: bir turun
+dörtgeninde bu oran 4'ten büyükse o tur boş sayılır, sıradaki tur denenir
+(`foto._EN_BOY`). Kâğıdı bulunan öbür 646 dörtgende oran en çok 1.87 (A4
+1.41). O fotoğrafta renk turu kâğıdı buldu. Öbürlerinde köşeler birebir
+aynı. Gölgenin kestiği iki P4 fotoğrafının dörtgeni kâğıt biçiminde, bu
+kontrol onları yakalamıyor.
+
 ## K-011: Duvar stili: taralı ve çift çizgi önce boyanır, geçerli (2026-11-25, 2026-11-29)
 
 Hocanın masaya koyacağı planın stili bilinmiyor. Şimdilik dolu (içi siyah)
@@ -804,6 +813,28 @@ Bilinen kayıp sentetik "sayi" stilinde bir plan (kapı 6'dan 0'a).
 
 Kalan: P7'de duvar ve kapı ölçeği ters yönde. Kapı ölçeği hesaplanamayan
 fotoğrafta duvar kararı sayfayı büyütüyor ve kapılar kayboluyor.
+
+**Ek 5 (2026-12-10, teyit yoklaması, [olcumler §33](olcumler.md)).** Ek
+4'ün kalanı. P7'de duvar büyüt, kapı küçült diyor. Kapıların yalnız 1-2'si
+bulununca kapı ölçeği hesaplanmıyor ve karar duvara kalıyordu.
+
+Karar: özgün ölçekte ve yoklamada 3'ten az kapı varsa, duvar büyütme
+diyorsa ve bulunan kapıların ölçeği duvarınkinden 1.25 kattan fazla
+büyükse akış bu kapıların önerdiği çarpanda bir kez daha çalışır. Orada en
+az 3 kapı bulunursa ölçek onlardan sınanır, yoksa duvarın kararı kalır.
+Az kapıya doğrudan güvenmek (ilk aday) elendi. Taramada 310 satırın
+11'inde tek bir sahte yay doğru büyütmeyi bozuyordu.
+
+Ölçülen: taramada CVC-FP'nin 62 planı yedi ölçekte (434
+satır) aynı çarpanı veriyor. Teyit 6 satırda çalıştı, orada en çok 1 kapı
+buldu. Gerçek P1-P6 fotoğrafları, sentetik
+fotoğraflar ve eşyalı plan birebir aynı. İkinci setin P7'sinde 3 kapısı
+da bulunan fotoğraf 11/21'den 16/21'e. Yarı buruşuk P8'de (aynı 21
+fotoğraf) kapı F1 0.735'ten 0.805'e, pencere 0.671'den 0.721'e.
+
+Kalan: P7'nin 5 fotoğrafında önerilen çarpanda 3 kapı bulunmuyor. P8'in
+iki fotoğrafında biri sahte tek kapı yüzünden teyide girmiyor, öbüründe
+kapı ölçeği ölü bölgeye düşüyor.
 
 ## K-015: Renkli plan: koyu renkli dolgu taramada kâğıda çekilir, geçerli (2026-11-30)
 

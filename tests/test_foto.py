@@ -225,3 +225,17 @@ def test_kagit_yoksa_none():
     rng = np.random.default_rng(1)
     g = np.clip(rng.normal(140, 8, (2000, 1200)), 0, 255).astype(np.uint8)
     assert kagit_bul(g) is None
+
+
+def test_uzun_serit_kagit_sayilmaz(monkeypatch):
+    # Çıtalı masada açık renkli bir çıta karenin yüzde 7'si, en/boyu 10'dan
+    # büyük (olcumler §33). Kâğıt biçiminde değil, tur boş sayılır.
+    from floorplan_parser import foto
+
+    g = _zemin(4)
+    serit = np.array([[30, 1500], [1470, 1440], [1476, 1580], [36, 1640]], float)
+    cv2.fillPoly(g, [serit.astype(np.int32)], 230)
+    assert kagit_bul(g) is None
+    monkeypatch.setattr(foto, "_EN_BOY", float("inf"))
+    kose = kagit_bul(g)
+    assert kose is not None and kose_hatasi(kose, serit) < 5

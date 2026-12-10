@@ -148,6 +148,53 @@ def test_yeterli_kapi_varsa_yoklanmaz():
     assert o.carpan == 1.0 and not o.kapiya_gore
 
 
+def test_az_kapi_buyutmeyle_celisirse_kapinin_olceginde_teyit(monkeypatch):
+    # P7 fotoğraflarındaki gibi (olcumler §33): duvar ince (0.75), üç kapının
+    # ikisi bulunuyor, CVC-FP boyunun 1.32 katı. Yarım boyutta kapılar arama
+    # sınırının altına düşüyor. Akış kapının önerdiği çarpanda bir kez daha
+    # çalışır, orada üç kapı bulununca karar kapıdan.
+    import floorplan_parser.olcek as ol
+
+    monkeypatch.setattr(ol, "kalinlik_kestir", lambda ikili: REFERANS * 0.75)
+    g = _plan(round(REFERANS), 26)
+    cagri = []
+
+    def coz(sayfa):
+        f = sayfa.shape[0] / g.shape[0]
+        cagri.append(round(f, 2))
+        if f < 0.6:
+            return _Sonuc([])
+        return _Sonuc([KAPI_REFERANS * 1.32 * f] * 3)
+
+    ozgun = _Sonuc([KAPI_REFERANS * 1.32] * 2)
+    o = olcek_karari(g, ozgun, coz, alt=ALT_FOTO, nicelik=KAPI_NICELIK_FOTO)
+    assert cagri == [YOKLAMA, round(HEDEF / 1.32, 2)]
+    assert o.kapiya_gore and o.kapi == pytest.approx(1.32, rel=0.01)
+    assert o.carpan == pytest.approx(HEDEF / 1.32, rel=0.01)
+
+
+def test_teyitte_kapi_yoksa_duvar_kalir(monkeypatch):
+    # Küçük çizilmiş taramadaki gibi: özgün ölçekte tek sahte yay. Önerdiği
+    # çarpanda kapı çıkmıyor, duvarın büyütmesi kalır.
+    import floorplan_parser.olcek as ol
+
+    monkeypatch.setattr(ol, "kalinlik_kestir", lambda ikili: REFERANS * 0.75)
+    g = _plan(round(REFERANS), 26)
+    cagri = []
+
+    def coz(sayfa):
+        cagri.append(round(sayfa.shape[0] / g.shape[0], 2))
+        return _Sonuc([])
+
+    o = olcek_karari(g, _Sonuc([KAPI_REFERANS * 1.2]), coz)
+    assert cagri == [YOKLAMA, round(HEDEF / 1.2, 2)]
+    assert not o.kapiya_gore and o.carpan == pytest.approx(HEDEF / 0.75)
+    # Az kapı duvarla uyuşuyorsa teyit yok.
+    cagri.clear()
+    o = olcek_karari(g, _Sonuc([KAPI_REFERANS * 0.85]), coz)
+    assert cagri == [YOKLAMA] and o.carpan == pytest.approx(HEDEF / 0.75)
+
+
 def test_fotografta_alt_sinir_daha_asagida(monkeypatch):
     # Fotoğrafta duvar taramadan yüzde 3 ince ölçülüyor (olcumler §27): 0.95
     # taramada büyütülür, fotoğrafta dokunulmaz. Kapı kararı değişmez.

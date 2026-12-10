@@ -2319,3 +2319,115 @@ derecede iki test.
 Sonuçlar `results/gercek_foto/set2_renk44_q75.csv` ve `_q50.csv` (44
 fotoğraf), `set2_gelistirme_renk_q75.csv` ve `_q50.csv` (192 fotoğraf, renk
 turuyla güncel).
+
+## §33 Teyit yoklaması, kâğıt biçimi, P6 (2026-12-10)
+
+**P7'de ölçek.** §31'de açık kalmıştı. P7'nin 21 geliştirme fotoğrafında
+duvar ölçeği 0.73-0.80. Teşhis için akış her fotoğrafta özgün ölçekte,
+yarım boyutta (yoklama) ve ×0.8'de çalıştırıldı. Özgün ölçekte bulunan
+kapıların yarıçapı bir fotoğraf dışında 110-125 piksel, yani kapı ölçeği
+tutarlı. Ama planın üç kapısının 11 fotoğrafta yalnız 1-2'si bulunuyor.
+Kapı ölçeği en az 3 kapı istiyor. Karar duvara kalıyor, sayfa ×1.38-1.47
+büyütülüyor ve büyüyen sayfada kapılar da kayboluyor. Yarım boyuttaki
+yoklama burada işe yaramaz. Kapı yarıçapı 60 piksele iniyor, kapı
+aramasının alt sınırı 75. Yoklama büyük çizilmiş kapılar için, bu durum
+öbür yönü.
+
+**İlk aday kural.** Duvar büyüt diyor ve az sayıdaki kapı duvarın
+ölçeğinden 1.25 kattan fazla büyükse karar kapıdan. Taramada sınandı. 62
+geliştirme planı 0.5, 0.6, 0.7, 0.85 ve 1.0 katına ölçeklenip özgün
+ölçekte bulunan kapılara bakıldı (310 satır). 11 satırda karar
+değişiyordu. Gerçekten küçük çizilmiş planda tek bir sahte yay (87-139
+piksel) doğru ×1.8-2.1 büyütmeyi ×0.7-1.1'e çeviriyordu. Kural bırakıldı.
+
+**Teyit yoklaması.** Az kapı duvarla çelişince akış bu kapıların önerdiği
+çarpanda bir kez daha çalışır. Orada en az 3 kapı bulunursa ölçek onlardan
+sınanır (`kapiyla_dogrula`), yoksa duvarın kararı kalır. Tek bir sahte yay
+kararı çeviremez, önerdiği ölçekte iki kapı daha bulunmalı.
+
+Taramada eski ve yeni kural gerçek kodla, yuvarlanmamış yarıçaplarla
+karşılaştırıldı. CVC-FP'nin 62 geliştirme planı yedi ölçekte (0.5-1.6, 434
+satır). Teyit 6 satırda çalıştı, önerilen çarpanda 0 ya da 1 kapı bulundu.
+İki kural 434 satırın hepsinde aynı çarpanı veriyor. Akışın geri kalanı
+yalnız çarpana bağlı, taramanın ölçüleri bu yüzden ayrıca koşulmadı.
+
+Fotoğrafta az kapının duvarla çeliştiği 14 fotoğraf var (P7'de 11, P8'de
+3). Önerilen çarpanda 8'inde 3-5 kapı bulundu ve karar kapıya geçti
+(P7'de 6, P8'de 2). İlk deneme betiği 9 saymıştı. Fark P7'nin bir
+fotoğrafında. Betik yarıçapları yuvarlayıp çarpanı 0.7925 buldu, orada 3
+kapı çıktı. Akışta çarpan 0.7929 ve 2 kapı. Bu fotoğrafta 0.78 ile 0.805
+arasındaki sekiz çarpanın altısında 3 kapı, ikisinde 2 kapı bulunuyor.
+Üçüncü kapı sınırda gidip geliyor. Eşikle oynanmadı.
+
+**Doğrulama.** Değişiklikten sonra fotoğraf koşuları yinelendi. Önceki
+sonuçla birebir aynı kalanlar:
+
+- Eski 24 düz gerçek fotoğraf (39 satır) ve 8 buruşuk fotoğraf.
+- CVC-FP'nin 62 sentetik fotoğrafında ölçek kararı.
+- Stil deneyinin fotoğraf kipi, dolgulu ve dolgusuz (24'er plan).
+- Eşyalı planın bütün kipleri (süreler dışında).
+- 430 sentetik fotoğrafta ve örnek evin 10 fotoğrafında kâğıt köşeleri.
+- İkinci setin geliştirme yarısında P1, P1 buruşuk, P2, P3, P4, P5 ve P6.
+
+Değişen 9 fotoğraf: P7'nin 6'sı ve P8'in 3'ü (ikisi teyitle, biri kâğıt
+biçimiyle, aşağıda).
+
+| ikinci set, geliştirme | önce | sonra |
+|---|---|---|
+| P7, 3 kapısı da bulunan fotoğraf | 11/21 | 16/21 |
+| P7, oda sayısı | 8-31 | 8-15 |
+| P8 yarı buruşuk, aynı 21 fotoğraf, kapı | 79/126 +10, F1 0.735 | 89/126 +6, F1 0.805 |
+| P8 yarı buruşuk, aynı 21 fotoğraf, pencere | 165/189 +138, F1 0.671 | 167/189 +107, F1 0.721 |
+
+P7'nin doğru cevabı yok, yalnız kapı sayısı planda belli. P8'de kâğıdı
+yeni bulunan fotoğrafla birlikte 22 fotoğraf: kapı 92/132 +6 (F1 0.800),
+pencere 174/198 +114 (F1 0.716).
+
+**Kalan.** P7'nin 5 fotoğrafında önerilen çarpanda 3 kapı bulunamadı,
+duvarın kararı kaldı (×1.38-1.47). P8'de iki fotoğraf. Birinde özgün
+ölçekte tek kapı bulunuyor ve 91 piksel, CVC-FP kapısı boyunda. Gerçek
+kapılar bu sayfada 140-165 piksel. Önerdiği çarpan 1.0, teyit çalışmıyor.
+Öbüründe kapı ölçeği sahte küçük yaylarla 1.14 çıkıyor, ölü bölgeye
+düşüyor ve sayfa ölçeklenmiyor.
+
+**Fazla pencere.** İkinci setin P8'inde 138 fazla pencerenin 76'sı ölçeği
+yanlış olan 4 fotoğraftan geliyordu. Teyitle düzelen ikisinde 40'tan 9'a
+indi, kalan ikisi 36 veriyor. Ölçeği doğru 17 fotoğrafta fazla pencere 62,
+fotoğraf başına 3.6. Buruşuk kâğıtta "kırışık pencere sayılıyor" açığının
+büyük kısmı ölçekti. Kalan 62'nin ne kadarının kırışıktan geldiği ayrıca
+ölçülmedi.
+
+**Kâğıt biçimi.** Çıtalı masada bir P8 fotoğrafında gri tur masanın bir
+çıtasını kâğıt sandı (§32'deki ince şerit). Bulunan dörtgenin karşılıklı
+kenar ortalamaları oranı 13.6. Kâğıdı bulunan öbür 646 dörtgende (gerçek
+fotoğraf 206, sentetik 430, örnek ev 10) bu oran en çok 1.87 (A4 1.41).
+Oranı 4'ten büyük dörtgen artık kâğıt sayılmıyor ve o tur boş dönüyor
+(`foto._EN_BOY`). O fotoğrafta gri turlar boş kaldı, renk turu kâğıdı
+buldu (oran 1.38, gözle doğru). Akıştan geçti: hizalama cc 0.935, eşyalı
+kapı 3/6, pencere 7/9 +7. Çarpan 0.81, aynı planın öbür fotoğraflarında
+0.55-0.69. Ölçek burada da tam oturmuyor. Öbür 646 dörtgene dokunmadı
+(yukarıdaki doğrulama).
+
+P4'ün iki fotoğrafında kâğıdın bir kısmına sert gölge düşüyor. Gri tur
+aydınlık kısmı buluyor, dörtgenin bir kenarı gölge sınırından geçiyor
+(§32'de hizalama cc 0.25 ve 0.14). Bu dörtgen kâğıt biçiminde (oran 1.14
+ve 1.29), kontrol yakalamıyor. Açık. Arayüzde bulunan köşeler fotoğrafın
+üstünde gösteriliyor, kullanıcı dört köşeye tıklayıp düzeltebilir.
+
+**P6.** Planın banyo, WC ve tuvaletinde mavi mozaik fayans var.
+Fotoğrafın pozlamasına göre fayans çizgileri mürekkep sayılıyor, sahte
+kapılar bu üç küçük odada toplanıyor. Kâğıdı bulunan 19 fotoğrafta kapı
+8-31. Renk adımı (K-015) fotoğrafta açılıp bu 19 fotoğrafta denendi. Kapı
+15'inde azaldı (birinde 28'den 10'a), 3'ünde arttı (birinde 15'ten 22'ye),
+birinde aynı kaldı. Aralık 7-31 oldu. Renk adımı fotoğrafta başka bir
+renkli planın kapılarını 12'den 0'a düşürmüştü (§26). Açılmadı. Renkli,
+dokulu dolgu sınır olarak kalıyor.
+
+**Uygulama.** `olcek.olcek_karari` (teyit yoklaması), `olcek._kapi_olcegi`,
+`foto._en_boy` ve `foto._EN_BOY`. Testler: teyitte 3 kapı bulunursa karar
+kapıya geçer, teyitte kapı yoksa ya da kapı duvarla uyuşuyorsa duvar
+kalır, uzun şerit kâğıt sayılmaz ama eşik kaldırılınca bulunur. 140 test
+geçiyor.
+
+Sonuçlar `results/gercek_foto/set2_gelistirme_teyit_q75.csv` (192
+fotoğraf, güncel). Teşhis betikleri depoda değil.

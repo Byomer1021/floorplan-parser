@@ -32,7 +32,8 @@ ince, kapılar CVC-FP boyunda: duvar 0.65 diyor, plan aslında doğru ölçekte.
 gerçekte her planda 80-90 cm civarı. Plan başına kapı ölçeği taramada
 yarıçapların ortancası, fotoğrafta üst çeyreği: telefonla çekilen sayfada
 mobilya kavisleri ve kopuk yaylar küçük yarıçapla bulunup ortancayı aşağı
-çekiyordu (olcumler §31).
+çekiyordu (olcumler §31). Kapı az bulunup duvarla çelişirse akış kapının
+önerdiği ölçekte bir kez daha çalışır (teyit yoklaması, olcumler §33).
 
 Denenip bırakılan: büyütmede kalem çizgilerini özgün kalınlıkta yeniden
 çizmek (iskelet ve genişletme). CVC-FP'nin ince bölme duvarları (7-13
@@ -158,6 +159,13 @@ def normallestir(gri: np.ndarray) -> tuple[np.ndarray, Olcek]:
     return olcekle(gri, o.carpan), o
 
 
+def _kapi_olcegi(yaricaplar: list[float], nicelik: float | None) -> float:
+    q = KAPI_NICELIK if nicelik is None else nicelik
+    if q == 0.5:
+        return float(np.median(yaricaplar)) / KAPI_REFERANS
+    return float(np.quantile(yaricaplar, q)) / KAPI_REFERANS
+
+
 def kapiyla_dogrula(
     o: Olcek, yaricaplar: list[float], piksel: int, nicelik: float | None = None
 ) -> Olcek:
@@ -169,11 +177,7 @@ def kapiyla_dogrula(
     güvenilir. Kapı yoksa ya da iki ölçek uyuşuyorsa duvarın kararı kalır."""
     if len(yaricaplar) < EN_AZ_KAPI:
         return o
-    q = KAPI_NICELIK if nicelik is None else nicelik
-    if q == 0.5:
-        k = float(np.median(yaricaplar)) / KAPI_REFERANS
-    else:
-        k = float(np.quantile(yaricaplar, q)) / KAPI_REFERANS
+    k = _kapi_olcegi(yaricaplar, nicelik)
     if o.olcek is not None and abs(math.log(k / o.olcek)) <= math.log(AYRISMA):
         return replace(o, kapi=k)
     return replace(o, kapi=k, carpan=_carpan(k, piksel), kapiya_gore=True)
@@ -194,12 +198,28 @@ def olcek_karari(
     kalınlığına gelirken kapı yarıçapı 200 pikseli geçer (eşyalı planda 2.7
     katta 220 piksel, olcumler §21). O zaman akış ``YOKLAMA`` katında bir kez
     daha çalışır, kapılara orada bakılır.
+
+    Teyit yoklaması, öbür yön: yoklamada da yeterli kapı yok, duvar büyütme
+    diyor ama özgün ölçekte bulunan az sayıdaki kapı duvarın ölçeğinden
+    ``AYRISMA`` katından fazla büyük. Duvarı kapıya göre ince çizilmiş planda
+    büyütme kapıları da büyütüp kaybettiriyordu (olcumler §33). Akış bu
+    kapıların önerdiği çarpanda bir kez daha çalışır. Orada en az
+    ``EN_AZ_KAPI`` kapı bulunursa onlarla sınanır, yoksa duvarın kararı kalır.
+    Tek bir sahte yay kararı çeviremez: küçük çizilmiş CVC-FP planlarında
+    özgün ölçekte bulunan sahte yayın önerdiği çarpanda hiç kapı çıkmadı.
     """
     o = olcek_belirle(gri, alt)
-    yaricap = [k.yaricap for k in s.kapilar]
+    ozgun = [k.yaricap for k in s.kapilar]
+    yaricap = ozgun
     if len(yaricap) < EN_AZ_KAPI:
         y = coz(olcekle(gri, YOKLAMA))
         yaricap = [k.yaricap / YOKLAMA for k in y.kapilar]
+    if len(yaricap) < EN_AZ_KAPI and ozgun and o.carpan > 1 and o.olcek is not None:
+        k = _kapi_olcegi(ozgun, nicelik)
+        f = _carpan(k, gri.size)
+        if k > o.olcek * AYRISMA and f != 1.0:
+            t = coz(olcekle(gri, f))
+            yaricap = [r.yaricap / f for r in t.kapilar]
     return kapiyla_dogrula(o, yaricap, gri.size, nicelik)
 
 

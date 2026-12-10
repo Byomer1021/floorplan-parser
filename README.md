@@ -149,6 +149,16 @@ ortancayı aşağı çekiyordu. Yarı buruşuk eşyalı planda kapı F1 0.727'de
 0.768'e, pencere 0.619'dan 0.694'e çıktı.
 [olcumler §31, §32](docs/olcumler.md)
 
+Bir planda duvar sayfayı büyüt, kapı küçült diyordu. Kapıların yalnız 1-2'si
+bulununca karar duvara kalıyor, büyüyen sayfada kapılar da kayboluyordu.
+Az kapı duvarla çelişirse akış artık kapıların önerdiği ölçekte bir kez
+daha çalışıyor. Orada en az 3 kapı bulunursa karar kapıdan (K-014 ek 5).
+O planda 3 kapısı da bulunan fotoğraf 21'in 11'inden 16'sına, yarı buruşuk
+eşyalı planda kapı F1 0.735'ten 0.805'e çıktı. Kâğıda benzemeyen uzun
+dörtgen (masa çıtası) artık kâğıt sayılmıyor (K-010 ek 4). Sınır: mavi
+mozaik fayanslı bir planda fayans çizgileri sahte kapı üretiyor.
+[olcumler §33](docs/olcumler.md)
+
 ### Arayüz
 
 ```

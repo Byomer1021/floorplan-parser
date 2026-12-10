@@ -54,6 +54,10 @@ _KOSE_AYRISMA = 60.0
 # kroması bu çarpanla gri seviyeye ölçeklenir, kenarı gri kenara eklenir. 3 ile
 # 4 aynı sonucu verdi, 6 daha az kâğıt buldu.
 _KROMA_CARPAN = 4.0
+# Dörtgenin karşılıklı kenar ortalamaları oranı bundan büyükse kâğıt değil,
+# o tur boş sayılır (olcumler §33). A4 1.41. Doğru bulunan 646 gerçek ve
+# sentetik kâğıtta en çok 1.87. Çıtalı masada bir çıta 13.6 ile kâğıt sanıldı.
+_EN_BOY = 4.0
 
 
 def kose_sirala(kose: np.ndarray) -> np.ndarray:
@@ -167,6 +171,9 @@ def kagit_bul(gri: np.ndarray, renkli: np.ndarray | None = None) -> np.ndarray |
     kâğıt griden ayrılmıyordu: ikinci fotoğraf setinin geliştirme yarısında
     192 fotoğrafın 44'ünde kâğıt bulunamadı, renk turu 27'sini buldu. Kâğıdı
     gri turlarda bulunan fotoğrafa dokunmaz.
+
+    Bir turun dörtgeni kâğıt biçiminde değilse (karşılıklı kenarlar oranı
+    ``_EN_BOY``'dan büyük, masa çıtası gibi) o tur boş sayılır.
     """
     h, w = gri.shape
     k = _KUCUK / max(h, w)
@@ -213,10 +220,20 @@ def _bilesenden_kose(
     if d is None:
         return None
     kose, kaba, noktalar = d
+    if _en_boy(kose) > _EN_BOY:
+        return None
     yerel = [
         (c / k, yonler, [u / k for u in uz]) for c, yonler, uz in _yerel_dogrular(noktalar, kaba)
     ]
     return _kose_iyilestir(gri, kose / k, yerel=yerel)
+
+
+def _en_boy(kose: np.ndarray) -> float:
+    """Dörtgenin karşılıklı kenar ortalamalarının büyüğü / küçüğü."""
+    k = kose_sirala(kose)
+    e = np.linalg.norm(np.roll(k, -1, 0) - k, axis=1)
+    a, b = (e[0] + e[2]) / 2, (e[1] + e[3]) / 2
+    return float(max(a, b) / max(min(a, b), 1e-9))
 
 
 def _katilik(maske: np.ndarray) -> float:
