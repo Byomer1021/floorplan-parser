@@ -159,6 +159,13 @@ dörtgen (masa çıtası) artık kâğıt sayılmıyor (K-010 ek 4). Sınır: ma
 mozaik fayanslı bir planda fayans çizgileri sahte kapı üretiyor.
 [olcumler §33](docs/olcumler.md)
 
+Yöntem 12 Aralık'ta donduruldu ve ikinci setin test yarısı (189 fotoğraf)
+bir kez koşuldu. Düz P1-P5'te kapı F1 0.773, pencere 0.696, oda 0.643
+(geliştirme yarısında 0.786 / 0.694 / 0.617). 24 fotoğrafta kâğıt
+bulunamadı, çoğu buruşuk. Yarı buruşuk eşyalı planda kâğıdın yanlış
+bulunduğu tek bir fotoğraf kapı F1'i 0.813'ten 0.596'ya düşürüyor.
+[olcumler §34](docs/olcumler.md)
+
 ### Arayüz
 
 ```

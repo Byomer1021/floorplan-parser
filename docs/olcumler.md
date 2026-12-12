@@ -2431,3 +2431,63 @@ geçiyor.
 
 Sonuçlar `results/gercek_foto/set2_gelistirme_teyit_q75.csv` (192
 fotoğraf, güncel). Teşhis betikleri depoda değil.
+
+## §34 İkinci setin test yarısı (2026-12-12)
+
+**Koşu.** Yöntem 12 Aralık'ta donduruldu (`yontem-dondurma` etiketi, kod
+`c5364b3` ile aynı). Test yarısının 189 fotoğrafı bu kodla bir kez
+koşuldu. Komut geliştirme yarısınınkiyle aynı, yalnız `--bolum test`.
+Koşu bir saat sürdü, hiçbir fotoğrafta hata yok. Bundan sonra yöntemde
+değişiklik yok.
+
+| | geliştirme (192) | test (189) |
+|---|---|---|
+| kâğıt bulunamadı | 17 | 24 |
+| kâğıt renk turuyla bulundu | 28 | 25 |
+| P1-P5 düz, çözülen | 101/105 | 98/105 |
+| P1-P5 düz, kapı F1 | 0.786 | 0.773 |
+| P1-P5 düz, pencere F1 | 0.694 | 0.696 |
+| P1-P5 düz, oda F1 | 0.617 | 0.643 |
+| P1-P5 düz, kenar F1 | 0.312 | 0.339 |
+| P1-P5 düz, duvar IoU | 0.733 | 0.742 |
+| P1 buruşuk, çözülen | 11/20 | 9/19 |
+| P1 buruşuk, kapı, pencere, oda F1 | 0.394, 0.217, 0.468 | 0.376, 0.278, 0.385 |
+| P8 yarı buruşuk, kapı | 92/132 +6, F1 0.800 | 85/120 +80, F1 0.596 |
+| P8 yarı buruşuk, pencere | 174/198 +114, F1 0.716 | 157/180 +274, F1 0.514 |
+| P7, 3 kapısı da bulunan | 16/21 | 14/19 |
+
+Düz P1-P5'te test yarısı geliştirmeye yakın, ölçüler arasında fark en
+çok 0.03. Plan başına sayılar iki yarı arasında 0.1'e kadar oynuyor. Kapı
+F1 P2'de 0.800 ve 0.703, P5'te 0.668 ve 0.729.
+
+**P8'deki düşüş tek fotoğraftan.** Bir fotoğrafta kâğıt karenin kenarına
+değiyor. Gri tur kâğıt yerine yanındaki renkli kumaştan bir bölge buldu.
+Dörtgen kâğıt biçiminde (oran 1.45), §33'teki kontrol yakalamıyor.
+Hizalama cc 0.03. Akış sayfayı taralı stil sandı, 70 kapı ve 171 pencere
+buldu. O fotoğraf çıkarılınca P8 test yarısında kapı 85/114 +10 (F1
+0.813), pencere 156/171 +104 (F1 0.724), geliştirmeyle aynı düzeyde.
+Tablodaki sayı o fotoğrafı içeriyor. Bir fotoğrafta daha kapı ölçeği ölü
+bölgeye düştü (1.145, §33'te kalan durum), eşyalı kapı 0/6 +3.
+
+**Yanlış dörtgen.** Düz kâğıtta hizalama cc'si 0.5'in altında kalan
+fotoğraf geliştirmede 3, testte 4. Hepsinde kâğıt gri turla bulunmuş.
+Geliştirmedekilerin ikisi §33'teki gölgeli P4. Üçüncüsü bir P5 fotoğrafı
+(cc 0.13, kâğıdın uzun kenarı 1554 piksel). §32 ve §33'teki listede
+yoktu, gözden kaçmıştı. Testtekiler P3, P4, P6 ve yukarıdaki P8. Bu yedi
+fotoğraftan yalnız P8'dekine gözle bakıldı. Cevap yanlış dörtgenle
+taşındığı için ölçüleri anlamsız, tablolarda olduğu gibi sayıldılar.
+
+**Kâğıt bulunamayan.** Testte 24 fotoğraf: P1 buruşuk 10, P8 5, P2 ve
+P5'te ikişer, P1, P3, P4, P6 ve P7'de birer.
+
+**P6 ve P7.** Doğru cevapları yok. P7'de kalan beş fotoğrafın dördünde
+sayfa ×1.39-1.59 büyütüldü, teyit yoklaması bunlarda kararı çeviremedi.
+Beşincisinde ölçek doğru, bir kapı eksik. P6'da kapı sayısı 5-30
+(geliştirmede 8-31).
+
+**İlk setle.** İlk setin düz P1-P5 fotoğraflarında (15 fotoğraf, §27)
+kapı, pencere, oda F1 0.832, 0.711, 0.704. Aynı baskıların taraması
+0.900, 0.832, 0.804. İkinci setin test yarısında 98 fotoğrafla 0.773,
+0.696, 0.643. İkinci sette masa, ışık, açı ve uzaklık daha çeşitli (§32).
+
+Sonuçlar `results/gercek_foto/set2_test_q75.csv`.
