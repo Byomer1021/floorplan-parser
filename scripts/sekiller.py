@@ -5,6 +5,7 @@
                     atlıyor (olcumler §15, BK0701)
 3. test_example.png bir test planı (oda F1'e göre medyan), cevap ve sonuç
 4. failures.png   hata tipleri: duvarsız ayrım, garaj kapısı, taralı stil
+5. photo.png      fotoğraf yolu, sentetik fotoğrafta (gerçek fotoğraf depoya girmez)
 
 Kullanım: uv run python scripts/sekiller.py [--yalniz pipeline,failures]
 """
@@ -222,6 +223,39 @@ def sekil_hatalar() -> None:
     kaydet(fig, "failures.png")
 
 
+def sekil_foto() -> None:
+    """Fotoğraf yolu sentetik fotoğrafta (40 derece eğim, geliştirme planı).
+    Gerçek fotoğraflar depoya girmediği için şekil sentetik."""
+    from floorplan_parser.foto import fotograftan_coz, fotograftan_sayfa, foto_ikile, kagit_bul
+    from floorplan_parser.foto_benzetim import FotoAyar, foto_uret
+
+    g, c = plan("IIa_AP3301")
+    f = foto_uret(g, FotoAyar(egim=40, tohum=7))
+    kose = kagit_bul(f.goruntu)
+    a = cv2.cvtColor(f.goruntu, cv2.COLOR_GRAY2BGR)
+    cv2.polylines(a, [np.round(kose).astype(np.int32)], True, (60, 180, 60), 18, cv2.LINE_AA)
+    ham, _ = fotograftan_sayfa(f.goruntu, kose, isik=False)
+    duz, _ = fotograftan_sayfa(f.goruntu, kose)
+    ikili, _ = foto_ikile(duz)
+    s, sayfa, _, o, _, _ = fotograftan_coz(f.goruntu, kose, olcek=True, stil=True)
+    sonuc = katmanlar(sayfa, s, kalinlik=5)
+    kutu = bina_kutusu(c)
+    paneller = [
+        ("(a) synthetic photo,\npaper found", a),
+        ("(b) rectified page", cv2.cvtColor(ham, cv2.COLOR_GRAY2BGR)),
+        ("(c) illumination\ncorrected", cv2.cvtColor(duz, cv2.COLOR_GRAY2BGR)),
+        ("(d) binarized\n(paper - 50)", cv2.cvtColor(kes(ikili, kutu), cv2.COLOR_GRAY2BGR)),
+        (f"(e) result, scale x{o.carpan:.2f}", kes(sonuc, kutu) if o.carpan == 1.0 else sonuc),
+    ]
+    fig, eksen = plt.subplots(1, len(paneller), figsize=(7.16, 2.5))
+    for ax, (baslik, im) in zip(eksen, paneller):
+        ax.imshow(rgb(im))
+        ax.set_title(baslik, fontsize=7)
+        ax.axis("off")
+    fig.subplots_adjust(wspace=0.04)
+    kaydet(fig, "photo.png")
+
+
 def sekil_slayt() -> None:
     """Sunum için girdi / çıktı çifti (test planı IIa_LZ1101, bina kırpıntısı)."""
     g, c = plan("IIa_LZ1101")
@@ -241,13 +275,14 @@ def sekil_slayt() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--yalniz", default="", help="pipeline,radius,test,failures,slide")
+    ap.add_argument("--yalniz", default="", help="pipeline,radius,test,failures,photo,slide")
     a = ap.parse_args()
     hepsi = {
         "pipeline": sekil_akis,
         "radius": sekil_yaricap,
         "test": sekil_test,
         "failures": sekil_hatalar,
+        "photo": sekil_foto,
         "slide": sekil_slayt,
     }
     for ad in a.yalniz.split(",") if a.yalniz else hepsi:

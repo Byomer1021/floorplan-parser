@@ -1,19 +1,19 @@
 \documentclass[conference]{IEEEtran}
-% Times için T1: tectonic (XeTeX) TU kodlamasında ptm bulamıyor; pdflatex'te zararsız.
+% Times için T1: tectonic (XeTeX) TU kodlamasında ptm bulamıyor, pdflatex'te zararsız.
 \usepackage[T1]{fontenc}
 \usepackage{cite}
 \usepackage{amsmath}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
 
 \begin{document}
 
-\title{Floor Plan Parsing Without Learned Models:\\
-Walls, Openings and Room Graphs}
+\title{Floor Plan Parsing from Phone Photos\\
+Without Learned Models}
 
-% Ekip üyeleri henüz kayıtlı değil; eklenecek.
 \author{\IEEEauthorblockN{\"Omer Can Atl\i{}}
 \IEEEauthorblockA{Department of Computer Engineering\\
 Gebze Technical University\\
@@ -22,283 +22,464 @@ Kocaeli, T\"urkiye}}
 \maketitle
 
 \begin{abstract}
-We present a rule-based parser that converts a raster architectural floor
-plan into walls, doors, windows, rooms and a room--door graph using only
-classical image processing: thresholding, mathematical morphology, the
-progressive probabilistic Hough transform, template matching and the
-watershed transform. No learned model is used at any stage. Walls are
-extracted at two morphological scales and vectorized from their skeleton;
-openings are found as gaps between wall ends and classified by fitting
-quarter-circle door arcs and parallel window lines; rooms are segmented by
-closing the openings and splitting the free space with a distance-transform
-watershed. On the solid-wall subset of the CVC-FP dataset, measured once on a
-held-out test split of 24 plans, the method reaches a wall pixel IoU of
-0.913, door F1 0.904, window F1 0.830 and room F1 0.770 under strict
-one-to-one matching at IoU $\geq 0.5$. All thresholds were chosen on a
-separate development split of 62 plans. We compare against published
-results on the same data, analyze the remaining errors, and report the
-drawing styles where the approach fails.
+We present a rule-based system that takes a phone photo of a printed
+architectural floor plan lying on a desk and returns its walls, doors,
+windows, rooms and room-door graph. Only classical image processing is
+used: thresholding, mathematical morphology, edge detection, geometric
+transformations, the Hough transform, template matching and the watershed
+transform. No learned model is used at any stage. A photo front end finds
+the paper, rectifies it with a homography, corrects the illumination and
+binarizes it relative to the paper brightness. A scale layer measures the
+wall thickness by granulometry, checks it against the door radii and
+resamples the page to the scale the parser was tuned on. On the solid-wall
+plans of the CVC-FP dataset, measured once on a held-out test split of 24
+scanned plans, the parser reaches a wall pixel IoU of 0.913, door F1 0.904,
+window F1 0.830 and room F1 0.770 under strict one-to-one matching. On a
+held-out half of 189 phone photos of eight printed plans, taken on varied
+desks and under varied light, the paper is found automatically in 165
+photos, and on the five plans with ground truth door, window and room F1
+are 0.773, 0.696 and 0.643. We analyze where the photo path fails: paper
+that cannot be separated from the desk, crumpled paper, shadows, patterned
+fills and drawings whose wall and door sizes disagree.
 \end{abstract}
 
 \begin{IEEEkeywords}
-floor plan analysis, document image analysis, mathematical morphology,
-Hough transform, template matching, watershed segmentation
+floor plan analysis, document image analysis, perspective correction,
+mathematical morphology, Hough transform, watershed segmentation
 \end{IEEEkeywords}
 
 \section{Introduction}
 
-Architectural floor plans are routinely exchanged as raster images in which
-the semantic structure (which strokes are walls, where the doors are, which
-spaces are rooms) is lost. Recovering that structure is a classical problem
-of graphics recognition~\cite{mace2010rooms,ahmed2011improved,delasheras2014statistical}.
+Architectural floor plans are routinely exchanged as raster images or on
+paper, and the semantic structure (which strokes are walls, where the doors
+are, which spaces are rooms) is lost. Recovering that structure is a
+classical problem of graphics
+recognition~\cite{mace2010rooms,ahmed2011improved,delasheras2014statistical}.
 Recent work relies mostly on trained detectors and segmentation
 networks~\cite{dodge2017parsing,liu2017raster,kalervo2019cubicasa,santhosh2026flooryolo}.
-This project deliberately does not: the task, set for an image processing
-course, is to solve the problem with classical operators only, so that every
-decision of the system can be traced to a measurable image property.
+This project deliberately does not. The task, set for this image processing
+course, is to solve the problem with classical operators only, so that
+every decision of the system can be traced to a measurable image property.
+
+The task has a second condition. The input is not a clean scan but a photo
+of a printed plan on a desk, taken at an angle and uploaded through a user
+interface. The paper may have been crumpled and opened again. A scanned
+plan has a known resolution, a flat white background and no perspective.
+A photo has none of these, so most of the work described here is about
+turning a photo into a page the parser can read.
 
 The contributions of this work are:
 \begin{itemize}
-\item a complete pipeline from pixels to a room--door graph built only from
+\item A complete pipeline from pixels to a room-door graph built only from
 thresholding, morphology, Hough lines, template matching and the watershed
-transform;
-\item geometric tests for openings: gap candidates from wall ends and mask
-corners, a four-hypothesis quarter-arc template for doors, and line- and
-arc-based tests for single and double casement windows;
-\item an evaluation protocol with strict one-to-one matching for every
-element type, a development/test split fixed in advance, and a single test
-measurement, together with an error analysis that separates fixable
-failures from failures the approach cannot address.
+transform.
+\item A photo front end for printed plans: paper detection that also
+handles crumpled paper and low-contrast desks, perspective and
+illumination correction, and a binarization that keeps thin blurred
+strokes.
+\item Scale normalization from the wall thickness, checked against the door
+radii, so that pixel thresholds tuned on one dataset apply to plans printed
+at another scale.
+\item An evaluation with development and test splits fixed in advance, for
+scanned plans and for two sets of real photos, with the ground truth carried
+from the printed page to each photo by image alignment.
 \end{itemize}
 
-\section{Related Work}
+\subsection{Related work}
 
-Mac\'e et al.~\cite{mace2010rooms} detect rooms by separating thick and thin
-lines, finding walls and doors with Hough-based primitives, and decomposing
-the remaining space. Ahmed et al.~\cite{ahmed2011improved} extend this with a
-three-way thick/medium/thin separation and a building boundary, and later add
-text labels from OCR to split rooms that have no physical
-separation~\cite{ahmed2012rooms}. Their evaluation uses the protocol of
-Phillips and Chhabra~\cite{phillips1999evaluation}, which gives partial
-credit for one-to-many and many-to-one matches.
+Mac\'e et al.~\cite{mace2010rooms} detect rooms by separating thick and
+thin lines, finding walls and doors with Hough-based primitives, and
+decomposing the remaining space. Ahmed et al.~\cite{ahmed2011improved}
+extend this with a three-way thick, medium and thin separation and a
+building boundary, and later add text labels from OCR to split rooms that
+have no physical separation~\cite{ahmed2012rooms}. Their evaluation uses
+the protocol of Phillips and Chhabra~\cite{phillips1999evaluation}, which
+gives partial credit for one-to-many and many-to-one matches.
 
 De las Heras et al.\ introduced patch-based wall
 segmentation~\cite{delasheras2011patch}, a full statistical and structural
 pipeline~\cite{delasheras2014statistical}, and the CVC-FP
 dataset~\cite{delasheras2015cvcfp} used here. Dodge et
-al.~\cite{dodge2017parsing} compare thresholding, patch classifiers and fully
-convolutional networks for wall segmentation on CVC-FP. Swaileh et
+al.~\cite{dodge2017parsing} compare thresholding, patch classifiers and
+fully convolutional networks for wall segmentation on CVC-FP. Swaileh et
 al.~\cite{swaileh2021versailles} generate wall masks for historical plans
 with connected-component filtering and steerable filters before training a
 U-Net. Cabrera Vargas~\cite{cabrera2018walls} studies walls and rooms in
-multi-unit plans, and Rezvanifar~\cite{rezvanifar2021symbols} spots symbols,
-including door arcs found by partial-ellipse voting. FloorYOLO~\cite{santhosh2026flooryolo}
-detects doors and windows on CVC-FP with an attention-augmented YOLOv8n.
+multi-unit plans, and Rezvanifar~\cite{rezvanifar2021symbols} spots
+symbols, including door arcs found by partial-ellipse voting.
+FloorYOLO~\cite{santhosh2026flooryolo} detects doors and windows on CVC-FP
+with an attention-augmented YOLOv8n.
 
 We did not find a published system that extracts walls, doors, windows,
-rooms and the room--door graph on CVC-FP without any learned component and
-reports all of them; the closest is~\cite{delasheras2014statistical}, whose
-full text we could not access.
+rooms and the room-door graph on CVC-FP without any learned component and
+reports all of them. The closest is~\cite{delasheras2014statistical}, whose
+full text we could not access. We also found no published evaluation of
+floor plan parsing from photos of printed plans.
 
-\section{Data and Evaluation}
+\section{Dataset}
 
-\subsection{Dataset and split}
+\subsection{CVC-FP}
 
 CVC-FP~\cite{delasheras2015cvcfp} contains 122 annotated plans in four
 drawing styles. Walls, rooms, doors, windows, wall-less separations and
-parking (garage) objects are annotated as polygons, and rooms are linked to their doors
-by \emph{access} relations. The largest group (90 plans,
-$2479\times3508$\,px) draws walls as solid black bands in 86 plans; the
-other styles use hatched fills or double outlines. The method targets solid
-walls; we report the solid-wall subset as the main result and all styles
+parking (garage) objects are annotated as polygons, and rooms are linked to
+their doors by \emph{access} relations. The largest group (90 plans,
+$2479\times3508$\,px) draws walls as solid black bands in 86 plans. The
+other styles use hatched fills or double outlines. The parser targets solid
+walls. We report the solid-wall subset as the main result and all styles
 separately.
 
 There is no official split. We hold out 30\% of each style group by the
 SHA-1 order of the plan names: 86 development and 36 test plans (62 and 24
 solid-wall plans). Every threshold and design choice was made on the
-development plans; the test plans were evaluated once, after the method was
-frozen.
+development plans. The test plans were evaluated once, on 18 October 2026,
+after the parser was frozen, and the parser has not been tuned on them
+since.
 
-\subsection{Metrics}
+\subsection{Printed plans and phone photos}
 
-\emph{Walls:} pixel IoU between the predicted wall mask and the union of the
-ground-truth wall polygons, averaged over plans. \emph{Doors and windows:}
-each predicted polygon is matched to at most one ground-truth polygon,
-greedily by decreasing IoU, and counts as correct if the IoU is at least
-0.5; we also report the same matching on axis-aligned bounding boxes for
-comparison with object detectors. \emph{Rooms:} the same one-to-one rule
-between predicted room regions and ground-truth room polygons.
-\emph{Graph edges:} a predicted room--door--room edge is correct if its door
-matches a ground-truth door, both rooms match ground-truth rooms, and the
-ground truth links that door to exactly those two rooms. Precision (P),
-recall (R) and F1 are computed from the pooled counts.
+Eight pages were printed on A4 paper at 100\% scale. P1 to P5 are CVC-FP
+development plans, one from each style subgroup with solid walls, so their
+ground truth is known. P6 is a plan with colored room fills and P7 an
+apartment with a bay window, both from Wikimedia Commons, and P8 is a
+furnished plan from the internet. P6 and P7 have no annotation. For P8 the
+6 doors and 9 windows were marked by hand.
+
+\emph{First set.} Each page was photographed three times on one desk with
+one phone (24 photos, flat paper). P1 and P8 were then crumpled and opened
+again, and P8 was also folded in the middle (8 photos).
+
+\emph{Second set.} 381 photos (HEIC, $3024\times4032$) of the same pages
+on several desks and cloths, under different light, angles and distances:
+P1 flat (26), P1 crumpled (39), P2 to P7 (40 to 50 each) and P8 half
+crumpled (51). Before looking at the content, the photos of each folder
+were split alternately by file name into a development half (192) and a
+test half (189). All design choices on photos were made on the development
+half. The test half was run once, on 12 December 2026, after the method
+was frozen. Consecutive shots are similar, so the two halves are not fully
+independent.
+
+\emph{Synthetic photos.} For controlled experiments the 62 solid-wall
+development plans of CVC-FP were rendered as phone photos. The camera is
+tilted by 0, 20 or 40 degrees, the paper rotated by up to 8 degrees, and
+the desk is dark and textured. Illumination falls off linearly by 30\%, a
+soft shadow darkens the center by 25\%, and blur ($\sigma=0.8$), noise
+($\sigma=4$) and JPEG compression (quality 85) are added. Creases are
+simulated as 4 or 10 straight folds with a dark line, a shadow on one side
+and a small local displacement.
+
+\subsection{Ground truth on photos and metrics}
+
+The rectified page of a photo does not overlap the printed image exactly,
+because the printer shrinks the page slightly (by 0.992 and 0.996 in the
+two directions) and the paper corners carry a few pixels of error. The
+printed image is therefore aligned to each rectified page by maximizing the
+enhanced correlation coefficient (ECC)~\cite{evangelidis2008ecc} under a
+homography, and the annotations are carried with the same transform. For
+crumpled paper a single homography is not enough. The remaining local
+displacement is estimated with DIS optical flow~\cite{kroeger2016dis} on
+downscaled, blurred ink images. This alignment is part of the measurement
+only. The parser never sees it.
+
+\emph{Walls:} pixel IoU between the predicted wall mask and the union of
+the ground-truth wall polygons, averaged over plans. \emph{Doors and
+windows:} each predicted polygon is matched to at most one ground-truth
+polygon, greedily by decreasing IoU, and counts as correct if the IoU is at
+least 0.5. We also report the same matching on axis-aligned bounding boxes
+for comparison with object detectors. \emph{Rooms:} the same one-to-one rule
+between predicted room regions and ground-truth room polygons. \emph{Graph
+edges:} a predicted room-door-room edge is correct if its door matches a
+ground-truth door, both rooms match ground-truth rooms, and the ground truth
+links that door to exactly those two rooms. Precision (P), recall (R) and F1
+are computed from the pooled counts. For P8 doors and windows are matched
+item by item to the hand-marked centers.
 
 These metrics are strict. Merging two rooms counts as one miss and one
 false region, with no partial credit, unlike the DR/RA protocol used
 in~\cite{ahmed2011improved,ahmed2012rooms}.
 
-\section{Method}
+\section{Methods}
 
-Fig.~\ref{fig:pipeline} shows the stages on a crop of a development plan.
+Fig.~\ref{fig:photo} shows the photo front end and Fig.~\ref{fig:pipeline}
+the plan parser. Table~\ref{tab:course} lists each step with the operators
+it uses and the course topic they come from. Preprocessing uses only
+methods covered in the course~\cite{gonzalez2018dip}.
+
+\begin{table}[t]
+\centering
+\caption{Pipeline steps, the operators they use and the course topics
+(week of the syllabus).}
+\label{tab:course}
+\setlength{\tabcolsep}{3pt}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{1.55cm}>{\raggedright\arraybackslash}p{3.55cm}>{\raggedright\arraybackslash}p{2.3cm}}
+\toprule
+step & operators & course topic \\
+\midrule
+paper detection & Otsu threshold, Canny edges, connected components,
+convex hull, line fitting & segmentation (11), description (12) \\
+color pass & CIE Lab chroma & color processing (6) \\
+rectification & homography, backward mapping, bilinear interpolation &
+geometric transformations (3) \\
+illumination & gray-level closing, Gaussian smoothing, division by the
+background & morphology (10), spatial enhancement (4, 5) \\
+binarization & global threshold relative to the paper, Otsu &
+segmentation (11) \\
+wall style & opening, shape of white components & morphology (10),
+description (12) \\
+scale & granulometry, resampling & morphology (10), transformations (3) \\
+walls & openings at two scales, thinning, probabilistic Hough &
+morphology (10), segmentation (11) \\
+doors, windows & arc template matching on gaps & description (12) \\
+rooms & distance transform, watershed & segmentation (11) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{sekiller/photo.png}
+\caption{Photo front end on a synthetic photo of a development plan (camera
+tilted 40 degrees). (a)~The paper found automatically (green). (b)~The page
+rectified to A4 at 300\,dpi. (c)~After division by the estimated paper
+brightness. (d)~Ink is every pixel at least 50 gray levels darker than the
+paper. (e)~Parser output on the page. Real photos are not shown because
+they are not part of the public repository.}
+\label{fig:photo}
+\end{figure*}
+
+\subsection{Finding the paper}
+
+The photo is downscaled to a long side of 1000\,px. The paper is searched
+as the largest region that does not touch the image border, in several
+passes that stop at the first success. The first pass takes the bright
+region of Otsu's threshold~\cite{otsu1979threshold}. The second takes the
+region enclosed by Canny edges~\cite{canny1986edge} dilated by a
+$5\times5$ and, if that fails, a $9\times9$ square. A region is rejected if
+its solidity (area over convex hull area) is below 0.85, which separates
+paper (0.89 to 0.99) from regions that leaked into the desk (0.79). A
+quadrilateral is fitted to the convex hull by line fitting on its four
+sides. At full resolution each corner is then refined from intensity
+profiles taken across the paper edge.
+
+Crumpled and folded paper has bent edges, and a line fitted to the whole
+edge pulls the corner away. For each corner a second estimate is computed
+from the edge pieces close to it (3 to 20\% of the side length). It is used
+only if one of the adjacent edges is visibly bent (more than 6\,px away
+from its fitted line) and the two estimates differ by more than 60\,px. On
+flat paper the deviation is at most 3.3\,px and the difference at most
+6.9\,px, so flat paper is not affected.
+
+On a cream desk or under glare the paper is barely darker or brighter than
+the desk and the gray passes fail. The paper is colorless, the desk usually
+is not. A last pass therefore adds the CIE Lab chroma, the distance of $a$
+and $b$ from the neutral value, scaled by 4, to the gray image before edge
+detection. It runs only when all gray passes fail, so it cannot change a
+paper found before. Finally a quadrilateral whose opposite sides differ by
+more than a factor of 4 is not accepted as paper. A4 has a ratio of 1.41,
+and a light wooden strip of a desk had been taken for paper with a ratio of
+13.6. If no pass finds the paper, the interface asks the user to click its
+four corners.
+
+\subsection{Rectification, illumination and binarization}
+
+The paper is a plane, so one homography~\cite{hartley2004multiple} from the
+four corners maps it to an A4 page of $2480\times3508$\,px (300\,dpi). The
+page is filled by backward mapping with bilinear interpolation, as covered
+in the course for geometric transformations.
+
+Uneven light and soft shadows are removed by flat-field correction. A
+gray-level closing with a square larger than the wall thickness erases the
+ink and leaves the paper brightness. It is smoothed with a Gaussian and the
+page is divided by it. On synthetic photos at 40 degrees this raised the
+window F1 from 0.609 to 0.769.
+
+Otsu's threshold, which works on scans, breaks thin strokes on a photo:
+door arcs and window lines are blurred to a light gray and come out as
+fragments. A pixel is therefore ink if it is at least 50 gray levels darker
+than the paper. Thin strokes stay whole, but the blurred border of thick
+walls is also counted as ink, so the wall mask in the output is cropped by
+Otsu's tighter ink mask. On synthetic photos of eight development plans at
+0 degrees, this raised the window F1 from 0.222 with Otsu and 0.190 with
+Sauvola's adaptive threshold~\cite{sauvola2000binarization} to 0.795.
+
+\subsection{Wall style}
+
+The parser assumes solid walls. Before parsing, the page is tested for
+hatched and double-line walls. If the ink left after a $9\times9$ opening
+covers less than 0.5\% of the page, the walls are not solid. In hatched
+walls the hatching splits the paper into small white cells (at most
+100\,px), which are painted black where they are dense. In double-line
+walls the inside of a wall is a thin elongated white component (width at
+most 40\,px, length at least four times the width, border at least 5\,px
+thick), which is filled. On the 24 non-solid development plans of CVC-FP
+the style decision was correct for all 24, and wall IoU rose from 0.130 to
+0.574 and room F1 from 0.197 to 0.459. Solid plans are returned unchanged.
+
+\subsection{Scale normalization}
+
+The pixel thresholds of the parser are tied to the CVC-FP scan resolution,
+and the parser is sensitive to scale. Shrinking a development plan by 5\%
+lowers the room F1 from 0.783 to 0.586, by 15\% to 0.203. A printed plan
+photographed and rectified to A4 has an unknown drawing scale, so a layer
+in front of the parser measures it and resamples the page.
+
+\emph{Wall thickness.} A granulometry~\cite{soille2003morphological} with
+square openings of increasing size gives the area-weighted distribution of
+stroke thickness. Structures thinner than 9\,px (text, pen lines) are
+ignored. CVC-FP plans have two wall classes (about 27 and 43 to 45\,px), and
+the upper quartile of the distribution falls on the outer walls in all 62
+development plans (40.9 to 48.5\,px). The plan scale is this quartile
+divided by 43.8, its median over the development plans. If the scale lies
+between 0.97 and 1.15 (0.94 on photos, where the walls look about 3\%
+thinner) the page is left as it is. Otherwise it is resampled to 1.07 times
+the CVC-FP scale, the middle of the range where the parser works best.
+
+\emph{Door check.} The ratio between wall thickness and door width is not
+the same in every drawing. A furnished plan from the internet had walls 2.2
+times thinner relative to its doors than CVC-FP. The parser therefore
+always runs once at the original scale, and the radii of the doors it finds
+give a second estimate (median radius 91.1\,px on the development plans).
+With at least three doors, if the door scale differs from the wall scale by
+more than a factor of 1.25, the door scale is used. On photos the upper
+quartile of the radii is used instead of the median, because furniture
+curves and broken arcs produce small false arcs that pull the median down.
+If fewer than three doors are found, doors may be too large for the search
+range, and the parser runs once more at half size.
+
+\emph{Confirmation probe.} In one printed plan the wall said enlarge and the
+one or two doors found said shrink. Enlarging the page also enlarged the
+doors past the search range, so they were lost. When fewer than three doors
+are found and they disagree with an enlargement, the parser now runs once
+more at the scale the doors suggest, and the doors found there decide. A
+single spurious arc cannot change the decision this way, because two more
+doors must be found at its scale. On 434 scaled CVC-FP plans the decision
+did not change for any of them.
+
+\subsection{Plan parsing}
+
+\emph{Preprocessing.} A scanned page is binarized with Otsu's threshold,
+a photo page as described above. Enclosed paper regions of at most 4\,px,
+which occur inside scanned wall bands, are filled.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{sekiller/pipeline.png}
-\caption{Pipeline stages on a development plan. (c)~Thick mask (blue),
+\caption{Parser stages on a development plan. (c)~Thick mask (blue),
 thin-scale candidates (gray) and thin walls accepted by the rules
 (orange). (d)~Wall segments from the skeleton and Hough transform, with
 their end points. (e)~Gap candidates (purple), detected doors (red) and
-windows (green). (f)~Rooms and the room--door graph.}
+windows (green). (f)~Rooms and the room-door graph.}
 \label{fig:pipeline}
 \end{figure*}
 
-\subsection{Preprocessing}
+\emph{Two-scale wall mask.} A single morphological
+opening~\cite{soille2003morphological} cannot separate thin partition walls
+(about 7 to 9\,px) from strokes of the same width such as stair treads. We
+therefore use two scales. The \emph{thick} mask is the opening with a
+$13\times13$ square and is accepted as wall directly. The \emph{thin}
+candidates are the opening with a $7\times7$ square minus the dilated thick
+mask. They are vectorized, and a thin segment is accepted as a wall only if
+it is at least 30\,px long, its median transverse width is at most 10\,px,
+its width varies little (interquartile range at most 0.2 of the median),
+and it has at most one parallel neighbor within 60\,px, since stair treads
+come in parallel series.
 
-The grayscale image is binarized with Otsu's threshold~\cite{otsu1979threshold}.
-Enclosed paper regions of at most 4 pixels, which occur inside scanned wall
-bands, are filled.
+A square structuring element depends on direction. A $7\times7$ square fits
+into a $45^\circ$ band only if the band is about $7\sqrt{2}$\,px wide, so
+thin diagonal walls disappear. The pixels kept by an opening with a 7\,px
+disk but not by the square opening form a separate mask. Segments from it
+that are at least $10^\circ$ off both axes and pass the same thin-wall rules
+are added.
 
-\subsection{Two-scale wall mask}
-
-A single morphological opening~\cite{soille2003morphological} cannot
-separate thin partition walls (about 7--9\,px) from strokes of the same
-width such as stair treads. We therefore use two scales. The \emph{thick}
-mask is the opening with a $13\times13$ square and is accepted as wall
-directly. The \emph{thin} candidates are the opening with a $7\times7$
-square minus the dilated thick mask; they are vectorized (Section~IV-C) and
-a thin segment is accepted as a wall only if it is at least 30\,px long, its
-median transverse width is at most 10\,px, its width varies little
-(interquartile range at most 0.2 of the median), and it has at most one
-parallel neighbor within 60\,px (stair treads come in parallel series).
-
-A square structuring element is direction dependent: a $7\times7$ square
-fits into a $45^\circ$ band only if the band is about $7\sqrt{2}$\,px wide,
-so thin diagonal walls disappear. The pixels kept by an opening with a
-7\,px disk but not by the square opening form a separate mask; segments
-from that mask that are at least $10^\circ$ off both axes and pass the same
-thin-wall rules are added. Keeping the square candidates unchanged and only
-adding diagonal segments matters: merging the disk opening into the
-candidate mask shifted existing segments and changed downstream results.
-
-\subsection{Vectorization}
-
-Each mask is thinned~\cite{zhang1984thinning} and line segments are found
-with the progressive probabilistic Hough transform~\cite{matas2000pphough}
-(accumulator threshold 10, minimum length 15\,px, maximum gap 20\,px).
-Collinear segments (angle within $3^\circ$, offset within 3\,px, gap within
-20\,px) are merged; each segment is extended along its direction to the mask
-boundary, its thickness is measured as the median transverse extent at
-quarter-pixel steps, and end points near another wall (angle at least
-$20^\circ$) are moved to the intersection of the two center lines. The final
-wall mask is the thick mask plus the rectangles of the accepted thin
+\emph{Vectorization.} Each mask is thinned~\cite{zhang1984thinning} and line
+segments are found with the progressive probabilistic Hough
+transform~\cite{matas2000pphough} (accumulator threshold 10, minimum length
+15\,px, maximum gap 20\,px). Collinear segments (angle within $3^\circ$,
+offset within 3\,px, gap within 20\,px) are merged. Each segment is extended
+along its direction to the mask boundary and its thickness is measured as
+the median transverse extent. End points near another wall (angle at least
+$20^\circ$) are moved to the intersection of the two center lines. The
+final wall mask is the thick mask plus the rectangles of the accepted thin
 segments.
 
-\subsection{Gap candidates}
+\emph{Gap candidates.} Openings appear as interruptions of wall lines. From
+each segment end a ray is cast along the segment. If it leaves the wall and
+meets wall again after 40 to 200\,px, the free interval is a candidate gap.
+At an end joined to another wall the ray first crosses that wall, and the
+wall it meets must be collinear (within $10^\circ$), otherwise the ray would
+cross the room from a T-junction. Further candidates come from rays along
+both faces of every roughly right-angled convex corner of the wall mask,
+which covers short or slanted wall ends that produced no segment. Gaps of
+150 to 450\,px are searched separately for wide windows.
 
-Openings appear as interruptions of wall lines. From each segment end a ray
-is cast along the segment; if it leaves the wall and meets wall again after
-40--200\,px, the free interval is a candidate gap. At an end that is joined
-to another wall the ray first crosses that wall, and the wall it meets must
-be collinear (within $10^\circ$); otherwise the ray would cross the room
-from a T-junction. Further candidates come from rays along both faces of
-every approximately right-angled convex corner of the wall mask, which
-covers short or slanted wall ends that produced no segment. Gaps of
-150--450\,px are searched separately for wide windows; there the opposite
-wall must be collinear, or be a short pier whose local transverse width
-matches the source wall.
-
-\subsection{Doors}
-
-A door is drawn as a leaf and a quarter-circle arc centered at the hinge.
-For a gap of width $g$ we test four hypotheses (hinge at either end, opening
-to either side), with the hinge on the wall face or on its center line, and
-radii $r \in \{0.85, 0.92, 1.0, 1.06\}\,g$; for door-size arcs
-($r \geq 75$\,px) the radii $0.83g$ to $1.07g$ in steps of $0.04g$ are added.
-For each hypothesis 24 points of the
-quarter arc between $8^\circ$ and $82^\circ$ are sampled; the score is the
-fraction of points within 3\,px of thin ink, i.e.\ the binary image with
-the dilated wall mask removed. A gap is a door if the best score is at least
-0.8 and $r \geq 75$\,px; smaller arcs are casement windows. Overlapping
-detections are suppressed by the IoU of their swing sectors.
-
-The radius step matters. With a step of about 7\,px, twice the point
-tolerance, the correct radius can fall between two tested values
-(Fig.~\ref{fig:radius}); adding the intermediate radii for door-size arcs
-found 32 more doors on the development set with an unchanged window F1.
-Applying them to the smaller casement-window arcs as well turned windows
-drawn with parallel lines into casement detections and lowered window F1,
-so they are limited to door-size arcs.
-Candidates from junction ends that hit a perpendicular wall face (doors
-at the foot of a T-junction) are tested for arcs only.
+\emph{Doors.} A door is drawn as a leaf and a quarter-circle arc centered at
+the hinge. For a gap of width $g$ we test four hypotheses (hinge at either
+end, opening to either side) and radii from $0.83g$ to $1.07g$. For each
+hypothesis 24 points of the quarter arc between $8^\circ$ and $82^\circ$
+are sampled. The score is the fraction of points within 3\,px of thin ink,
+the binary image with the dilated wall mask removed. A gap is a door if the
+best score is at least 0.8 and $r \geq 75$\,px. Smaller arcs are casement
+windows. The radius step matters (Fig.~\ref{fig:radius}): with a step of
+about 7\,px, twice the point tolerance, the correct radius can fall between
+two tested values, and the finer scan found 32 more doors on the
+development set.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{sekiller/door_radius.png}
 \caption{Arc template on a development plan. Samples within 3\,px of thin
 ink are green, others red. A radius of 91\,px, from the original coarse
-radius scan, scores 0.62 and the door is missed; the true radius, 88\,px,
+radius scan, scores 0.62 and the door is missed. The true radius, 88\,px,
 scores 1.00.}
 \label{fig:radius}
 \end{figure}
 
-\subsection{Windows}
+\emph{Windows.} In a gap without a door, a window is reported if at least
+two parallel ink runs, each covering at least 80\% of the gap, lie inside
+the wall band. A double casement window has two leaves hinged at both ends
+of the gap. We test two arcs of radius $g/2$ and require both to score at
+least 0.8.
 
-In a gap without a door, a window is reported if at least two parallel ink
-runs, each covering at least 80\% of the gap, lie inside the wall band. A
-double casement window has two leaves hinged at both ends of the gap that
-meet in the middle; we test two arcs of radius $g/2$ and require both to
-score at least 0.8. Following the ground-truth convention, the polygon of a
-casement window is the gap rectangle together with the swing sectors.
+\emph{Rooms and graph.} The closed mask is the wall mask plus 5\,px beams
+across detected doors, windows and wide openings, across half-open doors
+and across the remaining gap candidates. The building footprint is the
+closing of the wall mask by a $301\times301$ square, with holes filled. The
+free space is split by a watershed~\cite{vincent1991watershed} on the
+distance transform, with markers where the distance to the nearest wall is
+at least 45\,px, about half a door width. Adjacent basins merge when the
+saddle between them is at least 0.8 of the smaller peak, so that L-shaped
+rooms stay whole while rooms joined by an unclosed doorway are separated.
+Regions of at least 5000\,px are rooms. For every door, the labels on both
+sides of the door line give an edge of the room-door graph.
 
-\subsection{Rooms and graph}
+\subsection{Interface}
 
-The closed mask is the wall mask plus 5\,px beams across detected doors,
-windows and wide openings, across half-open doors (a partial arc plus a leaf
-at $30^\circ$, $45^\circ$ or $60^\circ$, score at least 0.95, used for
-closing only) and across the remaining gap candidates. A beam is not drawn
-from a wall end that lies on an interrupted wall line, i.e.\ with wall on
-both sides within 220\,px: such ends are typically partitions meeting a
-corridor between two doors, and their rays cut the corridor.
+The system runs behind a web interface built with Gradio and deployed on
+Hugging Face Spaces on a CPU. The user uploads a photo or takes one with
+the phone camera. The paper found is drawn on the photo, and if it is wrong
+or missing the user clicks the four corners. The output shows the walls,
+doors, windows, rooms, the room-door graph and the rectified page, and can
+be downloaded as JSON. A scan can be given directly, without the photo front
+end.
 
-The building footprint is the closing of the wall mask, with wide openings
-closed, by a $301\times301$ square, with holes filled. Regions inside the
-footprint whose boundary is less than 80\% wall or beam are concave
-exterior spaces such as terraces. The free space is split by a
-watershed~\cite{vincent1991watershed} on the distance transform, with
-markers where the distance to the nearest wall is at least 45\,px (about
-half a door width); adjacent basins merge when the saddle between them is
-at least 0.8 of the smaller peak, so that L-shaped rooms stay whole while
-rooms joined by an unclosed doorway are separated. Regions of at least
-5000\,px are rooms. For every door, the labels a few pixels on both sides of
-the door line give a room--room or room--exterior edge in a multigraph.
+\section{Results and Analysis}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.92\textwidth]{sekiller/test_example.png}
-\caption{Test plan with the median room F1 (0.78). Walls blue, doors red,
-windows green, rooms in pastel colors; right: the room--door graph. Salon
-and dining area are one room in our output: the ground truth separates them
-without a wall.}
-\label{fig:example}
-\end{figure*}
-
-\section{Results}
-
-\subsection{Test results}
+\subsection{Scanned plans (CVC-FP)}
 
 Table~\ref{tab:main} gives the single test measurement next to the
-development results on which the method was tuned. On the solid-wall plans,
+development results on which the parser was tuned. On the solid-wall plans,
 wall, door, window and room scores differ by at most 0.015 between the two
-splits. The edge F1 is notably higher on the test split; it is computed
+splits. The edge F1 is notably higher on the test split. It is computed
 from only 188 test edges and depends on whether the corridor, to which most
 doors connect, is found as one room, so we do not read the difference as an
-improvement. Fig.~\ref{fig:example} shows the test plan with the median room
-F1.
+improvement. Fig.~\ref{fig:example} shows the test plan with the median
+room F1.
 
 \begin{table}[t]
 \centering
-\caption{Development and test results, solid-wall plans
-(P / R / F1; one-to-one matching at IoU $\geq 0.5$).}
+\caption{CVC-FP development and test results, solid-wall plans
+(P / R / F1, one-to-one matching at IoU $\geq 0.5$).}
 \label{tab:main}
 \begin{tabular}{lcc}
 \toprule
@@ -308,7 +489,7 @@ wall pixel IoU & 0.909 & 0.913 \\
 doors & 0.957 / 0.836 / 0.892 & 0.985 / 0.835 / 0.904 \\
 windows & 0.882 / 0.798 / 0.838 & 0.863 / 0.798 / 0.830 \\
 rooms & 0.859 / 0.719 / 0.783 & 0.825 / 0.722 / 0.770 \\
-room--door edges & 0.446 / 0.350 / 0.392 & 0.580 / 0.441 / 0.502 \\
+room-door edges & 0.446 / 0.350 / 0.392 & 0.580 / 0.441 / 0.502 \\
 \midrule
 \multicolumn{3}{l}{all styles (86 / 36 plans), F1} \\
 doors & 0.730 & 0.770 \\
@@ -318,26 +499,23 @@ rooms & 0.647 & 0.651 \\
 \end{tabular}
 \end{table}
 
-\subsection{Development history}
-
-Table~\ref{tab:ablation} lists the main design steps and their effect on the
-development set. Each step was introduced after classifying the remaining
-errors of the previous version; the classification scripts are part of the
-repository.
-
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{sekiller/failures.png}
-\caption{Failure types. (a)~Two ground-truth rooms separated without a wall
-are one region (test plan). (b)~A garage door, annotated as a separate
-\emph{parking} object, is detected as a wide window. (c)~Hatched walls
-(another drawing style) are mostly missed.}
-\label{fig:failures}
+\includegraphics[width=0.92\textwidth]{sekiller/test_example.png}
+\caption{Test plan with the median room F1 (0.78). Walls blue, doors red,
+windows green, rooms in pastel colors, and the room-door graph. Salon and
+dining area are one room in our output because the ground truth separates
+them without a wall.}
+\label{fig:example}
 \end{figure*}
+
+Table~\ref{tab:ablation} lists the main design steps and their effect on
+the development set. Each step was introduced after classifying the
+remaining errors of the previous version.
 
 \begin{table}[t]
 \centering
-\caption{Effect of design steps on the development set (F1).}
+\caption{Effect of design steps on the CVC-FP development set (F1).}
 \label{tab:ablation}
 \begin{tabular}{lc}
 \toprule
@@ -367,22 +545,19 @@ connected components & 0.534 \\
 \end{tabular}
 \end{table}
 
-\subsection{Comparison with published results}
-
 Table~\ref{tab:literature} collects published numbers on CVC-FP. None of
-them uses our protocol and the comparison must be read with the differences
-in mind. Dodge et al.\ report the wall Jaccard index on all 122 plans with
-five-fold cross-validation; our all-style mean IoU (0.634 on the test split)
-lies close to their thresholding baselines and well below the learned
-models, because the method finds almost no walls in hatched styles. On
-solid walls our 0.913 exceeds the only classical mask generation we found,
-0.831 by Swaileh et al., whose input had a textured background added.
-FloorYOLO reports precision and recall on a 25-plan validation split of all
-styles at $640\times640$ input; our door recall is higher on solid-wall
-plans and lower over all styles, and our window detection is below theirs.
-The room numbers of Mac\'e et al.\ and Ahmed et al.\ give partial credit to
-split and merged rooms and are not directly comparable to our strict
-one-to-one recall and precision.
+them uses our protocol, and the comparison must be read with the
+differences in mind. Dodge et al.\ report the wall Jaccard index on all 122
+plans with five-fold cross-validation. Our all-style mean IoU (0.634 on the
+test split) lies close to their thresholding baselines and well below the
+learned models, because the parser finds almost no walls in hatched styles
+without the style step. On solid walls our 0.913 exceeds the only classical
+mask generation we found, 0.831 by Swaileh et al., whose input had a
+textured background added. FloorYOLO reports precision and recall on a
+25-plan validation split of all styles. Our door recall is higher on
+solid-wall plans and lower over all styles, and our window detection is
+below theirs. The room numbers of Mac\'e et al.\ and Ahmed et al.\ give
+partial credit to split and merged rooms and are not directly comparable.
 
 \begin{table}[t]
 \centering
@@ -421,43 +596,196 @@ ours & solid walls & 0.722 / 0.825 \\
 \end{tabular}
 \end{table}
 
+\subsection{Synthetic photos}
+
+Table~\ref{tab:synthetic} shows what each part of the photo front end
+contributes, measured on the 62 solid-wall development plans when the front
+end was introduced (before scale normalization). Given the raw photo, the
+parser loses the walls completely (IoU 0.02 to 0.04) and at 40 degrees most
+doors. With the front end the results stay close to the scan at every
+tilt. The paper was found in all 372 synthetic photos, with a median corner
+error of 0.97\,px and a maximum of 1.56\,px. Automatic corners were as
+good as the true corners. Creases cost mainly windows, because a crease
+inside a wall band looks like a window line.
+
+\begin{table}[t]
+\centering
+\caption{Synthetic photos of the 62 solid-wall development plans (wall IoU
+and F1).}
+\label{tab:synthetic}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+input & wall & door & window & room \\
+\midrule
+scan & 0.909 & 0.892 & 0.838 & 0.783 \\
+raw photo, 40$^\circ$ & 0.024 & 0.236 & 0.410 & 0.422 \\
+\midrule
+front end, 0$^\circ$ & 0.872 & 0.882 & 0.789 & 0.768 \\
+front end, 20$^\circ$ & 0.870 & 0.875 & 0.793 & 0.748 \\
+front end, 40$^\circ$ & 0.869 & 0.872 & 0.769 & 0.762 \\
+\quad true corners, 40$^\circ$ & 0.867 & 0.863 & 0.744 & 0.733 \\
+\quad no illumination corr. & 0.881 & 0.842 & 0.609 & 0.748 \\
+front end, 20$^\circ$, 10 creases & 0.864 & 0.848 & 0.668 & 0.714 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Real photos}
+
+\emph{First set.} On the 15 flat photos of P1 to P5 the paper was found in
+all of them. Door, window and room F1 were 0.832, 0.711 and 0.704, against
+0.900, 0.832 and 0.804 when the printed images are parsed as scans. The
+window gap is larger than on synthetic photos. On the three crumpled photos
+of P1, after the local corner step, door, window and room F1 were 0.758,
+0.610 and 0.829 (0.853, 0.765 and 0.892 on the flat photos of the same
+page). Crumpled P8 was poor because its scale decision failed and creases
+were counted as windows, which motivated the door quartile and the
+confirmation probe.
+
+\emph{Second set.} Table~\ref{tab:set2} gives both halves. The test half was
+run once after the method was frozen. On the flat photos of P1 to P5 the
+test results are within 0.03 of the development results for every measure.
+Per plan the numbers vary more, by up to 0.1 between halves (door F1 of P2
+0.800 and 0.703, of P5 0.668 and 0.729), so a single plan photographed
+20 times is not enough to rank two variants of the method. The color pass
+of the paper detection found the paper in 28 development and 25 test photos
+in which all gray passes had failed.
+
+\begin{table}[t]
+\centering
+\caption{Second photo set: development and held-out test halves. F1 unless
+noted. P8 counts are correct/total +false.}
+\label{tab:set2}
+\setlength{\tabcolsep}{3pt}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & development (192) & test (189) \\
+\midrule
+paper not found & 17 & 24 \\
+\midrule
+\multicolumn{3}{l}{\emph{P1 to P5, flat}} \\
+photos parsed & 101/105 & 98/105 \\
+doors & 0.786 & 0.773 \\
+windows & 0.694 & 0.696 \\
+rooms & 0.617 & 0.643 \\
+room-door edges & 0.312 & 0.339 \\
+wall IoU (mean) & 0.733 & 0.742 \\
+\midrule
+\multicolumn{3}{l}{\emph{P1, crumpled}} \\
+photos parsed & 11/20 & 9/19 \\
+doors & 0.394 & 0.376 \\
+windows & 0.217 & 0.278 \\
+rooms & 0.468 & 0.385 \\
+\midrule
+\multicolumn{3}{l}{\emph{P8, half crumpled, furnished}} \\
+doors & 92/132 +6, 0.800 & 85/120 +80, 0.596 \\
+windows & 174/198 +114, 0.716 & 157/180 +274, 0.514 \\
+\midrule
+\multicolumn{3}{l}{\emph{P7, no annotation}} \\
+all 3 doors found & 16/21 & 14/19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The drop of P8 in the test half comes from a single photo. There the paper
+touches the image border and the gray pass took a patch of a colored cloth
+next to it for the paper. The quadrilateral has a plausible shape (ratio
+1.45), so the shape check does not reject it. The page was then read as a
+hatched plan and produced 70 false doors and 171 false windows. Without
+this photo P8 reaches door F1 0.813 and window F1 0.724 on the test half,
+at the level of the development half. The table keeps the photo in.
+
+\emph{Confirmation probe.} On the development half the probe changed the
+decision for 8 of the 14 photos in which few doors contradicted an
+enlargement. P7 photos with all three doors found rose from 11 to 16 of 21,
+and on the same 21 photos of P8 door F1 rose from 0.735 to 0.805 and window
+F1 from 0.671 to 0.721. All other photos and all scans kept their results.
+
+\subsection{Error analysis}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{sekiller/failures.png}
+\caption{Failure types on scans. (a)~Two ground-truth rooms separated
+without a wall are one region (test plan). (b)~A garage door, annotated as a
+separate \emph{parking} object, is detected as a wide window. (c)~Hatched
+walls are mostly missed without the style step.}
+\label{fig:failures}
+\end{figure*}
+
+\emph{Scans.} Fig.~\ref{fig:failures} shows the main failure types. On the
+development set, 93 of the 602 ground-truth rooms were merged with a
+neighbor from which the ground truth separates them without a wall
+(Fig.~\ref{fig:failures}a). No geometric cue exists in the drawing, which
+caps room recall at about 0.85 for this approach. Ahmed et
+al.~\cite{ahmed2012rooms} address this with OCR of room labels. Most other
+room merges occur where the door between two rooms was not found. The
+remaining missed doors are mostly drawn half open or lie in walls that the
+wall step missed. Garage doors, which CVC-FP annotates as a separate class,
+are detected as wide windows (Fig.~\ref{fig:failures}b). Stair base lines
+as thick as partition walls are accepted as walls. Rules to reject them
+removed more true walls than false ones.
+
+\emph{Paper not found.} In the test half the paper was not found in 24
+photos, 10 of them crumpled P1. Most crumpled pages fall below the
+solidity limit of 0.85, which is what keeps regions leaking into the desk
+out. On cream desks and in glare the paper has almost no gray step to the
+desk, and the color pass recovers only part of these. The user can click
+the corners in the interface.
+
+\emph{Wrong paper.} On flat paper, 3 development and 4 test photos have an
+alignment correlation below 0.5, which means the paper quadrilateral is
+wrong. In all of them the paper was found by a gray pass. The causes we
+looked at were a hard shadow cutting the paper (P4) and a patch of the desk
+taken when the paper touches the image border (P8). These photos are
+counted as they are in all tables.
+
+\emph{Scale.} The scale decision is the most fragile step on photos. When
+wall thickness and door radius disagree, the decision depends on which
+arcs were found. In 5 development and 4 test photos of P7 the wall
+decision held and the page was enlarged by 1.38 to 1.59. In one P7 photo the third door appears at a factor of 0.7925 and not at
+0.7929. In two photos of P8 the door scale (1.14) falls just inside the
+range where the page is left unchanged.
+
+\emph{Patterns.} Blue mosaic tiles in the bathrooms of P6 become ink
+depending on the exposure and produce false doors in those three rooms
+(5 to 30 doors per photo on the test half). Creases add false windows. On
+the correctly scaled development photos of P8 there were 62 false windows
+in 17 photos, 3.6 per photo. A hysteresis threshold kept more thin strokes
+on blurred photos (window F1 0.711 to 0.781 on the first set) but also
+joined colored fills and creases to the walls, so it was not adopted.
+
+\emph{Resolution.} Thin arcs need resolution. The same photo of P1 gave 11
+doors at full size and at a long side of 1920\,px, 4 at 1280\,px and none at
+640\,px. The interface therefore asks the browser for the rear camera at
+full resolution, and an uploaded photo works better than a camera frame.
+
 \subsection{Runtime}
 
-The pipeline runs on a CPU in a median of 6--7\,s per plan of
-$2479\times3508$\,px (Python, OpenCV, scikit-image), with arc tests and
-watershed segmentation taking most of the time.
-
-\section{Error Analysis and Limitations}
-
-Fig.~\ref{fig:failures} shows the main failure types. In our error analysis
-on the development set, 93 of the 602 ground-truth rooms were merged with a
-neighbor from which the ground truth separates them without a wall
-(Fig.~\ref{fig:failures}a); no geometric
-cue exists in the drawing, which caps room recall at about 0.85 for this
-approach. Ahmed et al.~\cite{ahmed2012rooms} address this with OCR of room
-labels. Most other room merges occur where the door between two rooms was
-not found; the remaining missed doors are mostly drawn half open or lie in
-walls that the wall step missed. Garage doors, which CVC-FP annotates as a
-separate \emph{parking} class, are detected as wide windows
-(Fig.~\ref{fig:failures}b). Stair base lines that are as thick as partition
-walls and touch no wall are accepted as walls; rules to reject them removed
-more true walls than false ones.
-
-The thresholds are in pixels and tied to the scan resolution of CVC-FP; a
-different scale would need them rescaled, for example from the median wall
-thickness. Hatched and double-outline wall styles are outside the scope
-(Fig.~\ref{fig:failures}c): the morphological wall model assumes solid
-bands.
+The parser runs on a CPU in a median of 6 to 7\,s per scanned plan of
+$2479\times3508$\,px (Python, OpenCV, scikit-image). On the 165 test photos
+with the paper found, the whole photo path took a median of 12\,s and at
+most 43\,s for 90\% of them. The slowest were P6 photos, which the scale
+layer resampled so that the parser ran twice (66 to 90\,s), and the P8
+photo with the wrong paper (94\,s).
 
 \section{Conclusion}
 
 A pipeline built only from classical operators recovers walls, doors,
 windows and rooms of solid-wall floor plans with test F1 scores between
-0.77 and 0.90 and a wall IoU above 0.91, and its errors can be traced to
-specific geometric causes. The largest remaining error, rooms separated
-without a wall, cannot be solved from the drawing geometry alone; reading
-room labels and normalizing the pixel thresholds by the measured wall
-thickness are the natural next steps.
+0.77 and 0.90 and a wall IoU above 0.91 on scans. With a photo front end of
+paper detection, homography, flat-field correction and a paper-relative
+threshold, the same parser reads phone photos of printed plans. On a
+held-out set of flat photos it reaches door, window and room F1 of 0.773,
+0.696 and 0.643. Its errors can be traced to specific causes. The largest
+on scans, rooms separated without a wall, cannot be solved from the drawing
+geometry alone. On photos the weak points are the paper boundary on
+low-contrast desks and crumpled paper, and the scale decision when walls
+and doors disagree. Reading room labels, a paper detection that uses the
+drawing itself, and a scale estimate that does not depend on finding
+three doors are the natural next steps.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

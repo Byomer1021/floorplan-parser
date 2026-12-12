@@ -13,8 +13,8 @@ room/wall/door graph.*
 
 ## Durum
 
-GTÜ, Görüntü İşleme dersi projesi (2026 güz). Ders kodu, takvim ve takım
-henüz kayıtlı değil.
+GTÜ, CSE 464/564 Digital Image Processing dersi projesi (2026 güz).
+Proje ve rapor: Ömer Can Atlı ([rapor/main.pdf](rapor/main.pdf)).
 
 **Canlı demo:** https://huggingface.co/spaces/byomer1021/floorplan-parser
 ([K-013](docs/kararlar.md)).

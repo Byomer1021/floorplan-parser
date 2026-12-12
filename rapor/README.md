@@ -1,11 +1,11 @@
 # Rapor (IEEE, İngilizce)
 
-`main.tex` IEEEtran konferans şablonu; kaynakça `refs.bib`, şekiller
+`main.tex` IEEEtran konferans şablonu. Kaynakça `refs.bib`, şekiller
 `sekiller/`. Teslimatlar İngilizce (ders: Görüntü İşleme).
 
 ## Derleme
 
-Yerelde (LaTeX kurulumu yok; tectonic taşınabilir, `D:\tools\tectonic`):
+Yerelde LaTeX kurulumu yok, taşınabilir tectonic kullanılır (`D:\tools\tectonic`):
 
 ```
 cd rapor
@@ -19,12 +19,19 @@ klasörü (main.tex, refs.bib, sekiller/) yükleyip pdfLaTeX ile derle.
 ## Şekiller
 
 ```
-uv run python scripts/sekiller.py            # dördü
-uv run python scripts/sekiller.py --yalniz pipeline,failures
+uv run python scripts/sekiller.py            # hepsi
+uv run python scripts/sekiller.py --yalniz photo,failures
 ```
 
-Sayılar `docs/olcumler.md`'den elle girildi (§16 geliştirme, §17 test);
-ölçüm değişirse tablolar elle güncellenir.
+Rapor şekilleri: `photo.png` (fotoğraf yolu), `pipeline.png`,
+`door_radius.png`, `test_example.png`, `failures.png`. Depoya yalnız
+sentetik fotoğraf ve CVC-FP şekilleri girer. Gerçek fotoğraflar (masa, oda)
+raporda şekil olarak yer almaz, onların yalnız sayıları tablolarda.
+
+Sayılar `docs/olcumler.md`'den elle girildi (CVC-FP §16 geliştirme ve §17
+test, ikinci fotoğraf setinin test yarısı §34). Ölçüm değişirse tablolar
+elle güncellenir. Yöntem `yontem-dondurma` etiketinde donduruldu, test
+yarıları yeniden koşulmaz.
 
 ## Sunum ve demo
 
@@ -37,5 +44,4 @@ Sayılar `docs/olcumler.md`'den elle girildi (§16 geliştirme, §17 test);
 
 ## Sürümler
 
-Buradaki rapor tek yazarlı (Ömer Can Atlı). Derse teslim edilen sürüm aynı
-metnin ekip yazar bloğuyla derlenmiş hâli; repo dışında tutuluyor.
+Rapor tek yazarlı: Ömer Can Atlı.
