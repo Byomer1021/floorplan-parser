@@ -257,7 +257,8 @@ def sekil_foto() -> None:
 
 
 def sekil_slayt() -> None:
-    """Sunum için girdi / çıktı çifti (test planı IIa_LZ1101, bina kırpıntısı)."""
+    """Sunum görselleri: tarama girdi / çıktı çifti (test planı IIa_LZ1101, bina
+    kırpıntısı) ve sentetik fotoğraf girdi / çıktı çifti (IIa_AP3301, 40 derece)."""
     g, c = plan("IIa_LZ1101")
     s = plani_coz(g)
     kutu = bina_kutusu(c)
@@ -270,6 +271,24 @@ def sekil_slayt() -> None:
         olcek = 1400 / k.shape[1]
         k = cv2.resize(k, None, fx=olcek, fy=olcek, interpolation=cv2.INTER_AREA)
         cv2.imencode(".png", k)[1].tofile(str(CIKTI / ad))
+        print("->", CIKTI / ad)
+
+    # Fotoğraf yolu için girdi / çıktı çifti, rapordaki photo.png ile aynı sentetik fotoğraf.
+    from floorplan_parser.foto import fotograftan_coz, kagit_bul
+    from floorplan_parser.foto_benzetim import FotoAyar, foto_uret
+
+    g, c = plan("IIa_AP3301")
+    f = foto_uret(g, FotoAyar(egim=40, tohum=7))
+    kose = kagit_bul(f.goruntu)
+    a = cv2.cvtColor(f.goruntu, cv2.COLOR_GRAY2BGR)
+    cv2.polylines(a, [np.round(kose).astype(np.int32)], True, (60, 180, 60), 18, cv2.LINE_AA)
+    s, sayfa, _, o, _, _ = fotograftan_coz(f.goruntu, kose, olcek=True, stil=True)
+    sonuc = katmanlar(sayfa, s, kalinlik=5)
+    assert o.carpan == 1.0, o.carpan
+    for ad, im in (("slide_photo.png", a), ("slide_photo_result.png", kes(sonuc, bina_kutusu(c)))):
+        olcek = 1400 / max(im.shape[:2])
+        im = cv2.resize(im, None, fx=olcek, fy=olcek, interpolation=cv2.INTER_AREA)
+        cv2.imencode(".png", im)[1].tofile(str(CIKTI / ad))
         print("->", CIKTI / ad)
 
 
